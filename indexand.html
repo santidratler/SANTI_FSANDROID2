@@ -7,6 +7,7 @@
 <link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png">
 <title>SANTI FS26</title>
 <meta name="claude:search" content="Simulador de vuelo 3D de un Airbus A320 y A330 con cabina 3D y pantallas que funcionan, MCDU para generar la ruta, torre de control con autorizaciones habladas, tráfico que aterriza y despega, listas de verificación, mapa con waypoints, radar meteorológico, TCAS con tráfico, piloto automático y aterrizaje automático. Se empieza en la puerta de embarque con manga, servicio de tierra, pushback y arranque de motores, en un archipiélago inventado con dos aeropuertos. Parecido a un juego tipo Flight Simulator.">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png"><link rel="icon" type="image/png" sizes="512x512" href="icon-512.png"><link rel="apple-touch-icon" href="icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=B612:wght@400;700&family=B612+Mono:wght@400;700&display=swap" rel="stylesheet">
 <style>
@@ -492,7 +493,7 @@ const TRI=!!T.tri,FY0=TRI?4.05:1.3,FY1=TRI?9.7:7.4;
  /* --- tren de aterrizaje --- */
  const cyl=(r,h,mat,par)=>{const m=new THREE.Mesh(new THREE.CylinderGeometry(r,r,h,hi?14:8),mat);par.add(m);return m};
  const wheel=(r,w,x,y,z,par)=>{const g=new THREE.Group();g.position.set(x,y,z);par.add(g);const t=new THREE.Mesh(new THREE.CylinderGeometry(r,r,w,hi?24:12),M.rubber);t.rotation.z=Math.PI/2;g.add(t);
-  const hb=new THREE.Mesh(new THREE.CylinderGeometry(r*.55,r*.55,w+.02,hi?16:8),M.metal);hb.rotation.z=Math.PI/2;g.add(hb);if(hi){const sp=new THREE.Mesh(new THREE.BoxGeometry(w+.03,r*.9,.06),M.grey);g.add(sp)}P.wheels.push(g);return g};
+  M.hub=M.hub||PH(0x8a9199,12);M.hub.specular&&M.hub.specular.setHex(0x222222);const hb=new THREE.Mesh(new THREE.CylinderGeometry(r*.55,r*.55,w+.02,hi?16:8),M.hub);hb.rotation.z=Math.PI/2;g.add(hb);if(hi){const sp=new THREE.Mesh(new THREE.BoxGeometry(w+.03,r*.9,.06),M.hub);g.add(sp)}P.wheels.push(g);return g};
  for(const s of[1,-1]){const pv=new THREE.Group();pv.position.set(s*T.gearX,-1.35,1.25);ext.add(pv);P.mg.push(pv);
   const up=cyl(.17,1.25,M.metal,pv);up.position.y=-.62;const lo=cyl(.12,.75,M.metal,pv);lo.position.y=-1.35;
   const ax2=cyl(.07,.95,M.grey,pv);ax2.rotation.z=Math.PI/2;ax2.position.y=-1.69;
@@ -619,7 +620,7 @@ function buildPC12(livKey='iara',hi=true){
   // tren principal (se retrae hacia adentro)
   const pv=new THREE.Group();pv.position.set(s*2.25,-.62,.05);pg.add(pv);P.mg.push(pv);
   const st=add(new THREE.CylinderGeometry(.06,.06,.55,10),M.metal,pv);st.position.y=-.28;const wh=new THREE.Group();wh.position.set(s*.05,-.63,0);pv.add(wh);
-  const tire=new THREE.Mesh(new THREE.CylinderGeometry(.3,.3,.2,hi?22:12),M.rubber);tire.rotation.z=Math.PI/2;wh.add(tire);const hub=new THREE.Mesh(new THREE.CylinderGeometry(.16,.16,.22,12),M.metal);hub.rotation.z=Math.PI/2;wh.add(hub);P.wheels.push(wh);
+  const tire=new THREE.Mesh(new THREE.CylinderGeometry(.3,.3,.2,hi?22:12),M.rubber);tire.rotation.z=Math.PI/2;wh.add(tire);M.hub=M.hub||PH(0x8a9199,12);const hub=new THREE.Mesh(new THREE.CylinderGeometry(.16,.16,.22,12),M.hub);hub.rotation.z=Math.PI/2;wh.add(hub);P.wheels.push(wh);
   // luces
   const tip=W(7.9);P.lights['nav'+(s>0?'R':'L')]=lightSprite(s>0?0x30ff60:0xff2a2a,.6);P.lights['nav'+(s>0?'R':'L')].position.set(s*8.0,tip.le[1],tip.le[2]+.1);pg.add(P.lights['nav'+(s>0?'R':'L')]);
   const sb=lightSprite(0xffffff,1.4);sb.position.set(s*8.0,tip.le[1],tip.le[2]+.6);pg.add(sb);(P.lights.strobe=P.lights.strobe||[]).push(sb);
@@ -3261,11 +3262,15 @@ function gfxBuildInteriors(){const body=new THREE.CylinderGeometry(.24,.2,1.15,6
    if(H.lin){const z0=H.lin[0]-90+12,z1=H.dd+70-12;mk(r,[[343,z0],[343,z1]],3.08,45,30)}}}}
 
 /* --- reflejos: un cubemap del entorno alrededor del avión, actualizado cada tanto --- */
+// ventanas (gris oscuro sin color) brillan mucho menos que la pintura del fuselaje
+function gfxSpecMap(img){const w=img.width,h=img.height,c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d');g.drawImage(img,0,0);const d=g.getImageData(0,0,w,h),p=d.data;
+ for(let i=0;i<p.length;i+=4){const r=p[i],gg=p[i+1],b=p[i+2],mx=Math.max(r,gg,b),mn=Math.min(r,gg,b),win=mx<110&&mx-mn<40;const v=win?70:255;p[i]=p[i+1]=p[i+2]=v;p[i+3]=255}
+ g.putImageData(d,0,0);return new THREE.CanvasTexture(c)}
 function gfxReflectSet(on){if(on&&!GX.cube){const rt=new THREE.WebGLCubeRenderTarget(128,{generateMipmaps:true,minFilter:THREE.LinearMipmapLinearFilter});GX.cube=new THREE.CubeCamera(5,90000,rt)}
  if(!plane)return;const M=plane.userData.P&&plane.userData.P.mats;if(!M)return;
- for(const k in M){const m=M[k];if(!m||!m.isMeshPhongMaterial||/rubber|bay|cut/.test(k))continue;if(m.userData.r0===undefined){m.userData.r0={sh:m.shininess,sp:m.specular.getHex()}}
-  if(on){m.envMap=GX.cube.renderTarget.texture;m.combine=THREE.MixOperation;const metal=/metal|chrome|eng|steel/i.test(k);m.reflectivity=metal?.55:k==='dark'?.35:k==='fus'||k==='white'||k==='tail'?.26:.3;m.shininess=Math.max(m.shininess,metal?120:95);m.specular.setHex(metal?0xdddddd:0xb0b0b0)}
-  else{m.envMap=null;m.shininess=m.userData.r0.sh;m.specular.setHex(m.userData.r0.sp)}m.needsUpdate=true}
+ for(const k in M){const m=M[k];if(!m||!m.isMeshPhongMaterial||/rubber|bay|cut|hub/.test(k))continue;if(m.userData.r0===undefined){m.userData.r0={sh:m.shininess,sp:m.specular.getHex()}}
+  if(on){if(m.map&&m.map.image&&k==='fus'){if(!m.userData.spec)m.userData.spec=gfxSpecMap(m.map.image);m.specularMap=m.userData.spec}m.envMap=GX.cube.renderTarget.texture;m.combine=THREE.MixOperation;const metal=/metal|chrome|eng|steel/i.test(k);m.reflectivity=metal?.55:k==='dark'?.35:k==='fus'||k==='white'||k==='tail'?.26:.3;m.shininess=Math.max(m.shininess,metal?120:95);m.specular.setHex(metal?0xdddddd:0xb0b0b0)}
+  else{m.envMap=null;m.specularMap=null;m.shininess=m.userData.r0.sh;m.specular.setHex(m.userData.r0.sp)}m.needsUpdate=true}
  GX.reflPlane=on?plane:null}
 // una cara del cubemap cada 3 cuadros (no frena el juego)
 function gfxCubeTick(dt){if(!GFX.reflect||!plane||!GX.cube)return;if(GX.reflPlane!==plane)gfxReflectSet(true);if(++GX.cubeT%3)return;
