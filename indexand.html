@@ -328,7 +328,7 @@ const TYPES={
  a320:{key:'a320',name:'A320',k:1,st:0,spanK:1,hsK:1,sweep:0,bogie:false,gearX:3.55,mass:64000,area:122.6,tmax:236000,extraDoors:[]},
  a330:{key:'a330',name:'A330',k:1.38,st:4.6,spanK:1.22,hsK:1.12,sweep:.09,bogie:true,gearX:3.95,mass:180000,area:361.6,tmax:600000,extraDoors:[[-8.4,-7.6],[6.6,7.4]]},
  pc12:{key:'pc12',name:'PC-12',k:.378,st:0,spanK:1,hsK:1,sweep:0,bogie:false,gearX:2.25,mass:4300,area:25.8,tmax:15500,extraDoors:[],prop:true,single:true,vmo:236,vfe:[999,165,150,130,119],flapN:['0','15','22','30','40'],fuel:900,gh:1.55,eye:[-.36,.72,-3.42],remoteOnly:true},
- a350:{key:'a350',name:'A350',k:1.49,st:7.2,spanK:1.31,hsK:1.04,sweep:.135,bogie:true,bogie6:true,gearX:4.0,mass:225000,area:442,tmax:750000,extraDoors:[[-9.7,-8.9],[7.6,8.4]],engS:1.13,engY:-1.95,winH:[.06,.58],winW:.27},
+ a350:{key:'a350',name:'A350',k:1.49,st:7.2,spanK:1.31,hsK:1.04,sweep:.135,bogie:true,bogie6:true,gearX:4.0,mass:225000,area:442,tmax:750000,extraDoors:[[-9.7,-8.9],[7.6,8.4]],engS:1.05,engY:-1.95,winH:[.06,.58],winW:.27},
  md11:{key:'md11',name:'MD-11',k:1.5,st:3.6,spanK:1.03,hsK:1.12,sweep:.2,bogie:true,gearX:3.75,mass:195000,area:338.9,tmax:780000,extraDoors:[[-8.4,-7.6],[6.6,7.4]],tri:true,centerGear:true}};
 for(const t of Object.values(TYPES)){t.Z=mkZ(t.st);t.L=37.6+t.st;t.GH=t.gh||3.62*t.k}
 function foil(x,t,cam){x=clamp(x,0,1);const yt=5*t*(0.2969*Math.sqrt(x)-0.126*x-0.3516*x*x+0.2843*x*x*x-0.1036*x*x*x*x),p=.42,m=cam||0;
@@ -3047,20 +3047,24 @@ function efbVisChart(g,e,px,py,pw,ph,X,Y,CW,CH,ink,mag,eft){
 const REC={fr:[],t:0,acc:0,max:10*60*60*3};
 const RP={active:false,t:0,playing:false,speed:1,cam:2,saved:null,inT:0,outT:0,exp:null,lastUI:0};
 const LKEYS=['nav','beacon','strobe','land','taxi','wing','logo','cabin','signs'];
-function recClear(){REC.fr.length=0;REC.t=0;REC.acc=0}
+function recClear(){REC.fr.length=0;REC.t=0;REC.acc=0;REC.h0=null;REC.rate0=0}
 function recTick(dt){if(!running||paused||RP.active)return;REC.t+=dt;REC.acc+=dt;if(REC.acc<.1)return;REC.acc=0;const S=SNAP||{};
  let lb=0;LKEYS.forEach((k,i)=>{if(P.powered&&LIGHTS[k])lb|=1<<i});
- REC.fr.push({t:REC.t,x:P.pos.x,y:P.pos.y,z:P.pos.z,qx:P.q.x,qy:P.q.y,qz:P.q.z,qw:P.q.w,flap:P.flap,gear:P.gear,gearT:P.gearT,spoil:P.spoil,
+ if(!REC.fr.length){REC.h0=TIME.h;REC.rate0=TIME.rate}// hora en que empezó el vuelo y rapidez del tiempo
+ REC.fr.push({t:REC.t,th:TIME.h,x:P.pos.x,y:P.pos.y,z:P.pos.z,qx:P.q.x,qy:P.q.y,qz:P.q.z,qw:P.q.w,flap:P.flap,gear:P.gear,gearT:P.gearT,spoil:P.spoil,
   ail:clamp(P.pr/.27,-1,1)*(P.onGround?0:1)+(P.onGround?inp.rin:0),elev:P.onGround?inp.pin:clamp(P.qr/.11,-1,1),rud:inp.rud,ws:P.onGround?P.wheelSpd:0,g:P.onGround?1:0,n1:P.n1||0,rev:P.rev&&P.onGround?1:0,
   doors:Object.assign({},P.doors),lb,ias:S.ias||0,alt:S.alt||0,vs:S.vs||0,hdg:S.hdg||0});
  if(REC.fr.length>REC.max)REC.fr.shift()}
 const recDur=()=>REC.fr.length?REC.fr[REC.fr.length-1].t-REC.fr[0].t:0,rec0=()=>REC.fr.length?REC.fr[0].t:0;
 function recAt(t){const F=REC.fr;if(!F.length)return null;const T=rec0()+t;let lo=0,hi=F.length-1;if(T<=F[0].t)return{a:F[0],b:F[0],f:0};if(T>=F[hi].t)return{a:F[hi],b:F[hi],f:0};
  while(hi-lo>1){const m=(lo+hi)>>1;if(F[m].t<=T)lo=m;else hi=m}const a=F[lo],b=F[hi];return{a,b,f:(T-a.t)/Math.max(1e-6,b.t-a.t)}}
+const fmtH=h=>{if(h==null)return'--:--';const m=Math.floor(((h%24)+24)%24*60+1e-6);return String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0')};
+// durante la reproducción se ocultan los aviones IA (no estaban ahí en el vuelo real)
+function rpTraffic(on){if(!on){RP.hid=[];const add=o=>{if(o&&o.m&&o.m.visible){o.m.visible=false;RP.hid.push(o.m)}};TRAFFIC.forEach(add);FLOWS.forEach(add);AIP.list.forEach(add)}else{(RP.hid||[]).forEach(m=>m.visible=true);RP.hid=[]}}
 const fmtT=s=>{s=Math.max(0,s);const m=Math.floor(s/60),x=Math.floor(s%60);return(m>59?Math.floor(m/60)+':'+String(m%60).padStart(2,'0'):m)+':'+String(x).padStart(2,'0')};
 
 /* --- menú de pausa --- */
-function pauseMenu(v){const o=$('#pmenu');if(!o)return;o.hidden=!v;if(v){const d=recDur();$('#pm_rp').disabled=d<2;$('#pm_info').textContent=d<2?'Todavía no hay nada grabado en este vuelo.':'Grabado: '+fmtT(d)+' de vuelo (se borra al salir).'}}
+function pauseMenu(v){const o=$('#pmenu');if(!o)return;o.hidden=!v;if(v){const d=recDur();$('#pm_rp').disabled=d<2;$('#pm_info').textContent=d<2?'Todavía no hay nada grabado en este vuelo.':'Grabado: '+fmtT(d)+' de vuelo, empezó a las '+fmtH(REC.h0)+(REC.rate0?' (tiempo ×'+REC.rate0+')':' (hora fija)')+'. Se borra al salir.'}}
 function setPause(v){paused=v;pauseMenu(v&&!RP.active);toast('',1)}
 function pmInit(){const o=$('#pmenu');if(!o||o.dataset.ok)return;o.dataset.ok=1;
  $('#pm_go').onclick=()=>setPause(false);
@@ -3070,12 +3074,14 @@ function pmInit(){const o=$('#pmenu');if(!o||o.dataset.ok)return;o.dataset.ok=1;
 
 /* --- reproductor --- */
 function replayOpen(){if(recDur()<2)return;pmInit();pauseMenu(false);$('#panel').hidden=true;RP.active=true;RP.playing=true;RP.t=0;RP.inT=0;RP.outT=recDur();
- RP.saved={pos:P.pos.clone(),q:P.q.clone(),cam:camMode,orb:Object.assign({},orb),look:Object.assign({},look)};RP.cam=camMode===1?1:2;camSnap=true;
+ RP.saved={pos:P.pos.clone(),q:P.q.clone(),cam:camMode,orb:Object.assign({},orb),look:Object.assign({},look),th:TIME.h,rate:TIME.rate};TIME.rate=0;RP.th=-1;rpTraffic(false);RP.cam=camMode===1?1:2;camSnap=true;
  document.body.classList.add('replaying');$('#replay').hidden=false;try{SND.n.m.gain.value=0}catch(e){}rpUI(true)}
-function replayClose(){if(RP.exp)rpExportStop(true);RP.active=false;const s=RP.saved;if(s){P.pos.copy(s.pos);P.q.copy(s.q);camMode=s.cam;Object.assign(orb,s.orb);Object.assign(look,s.look)}camSnap=true;
+function replayClose(){if(RP.exp)rpExportStop(true);RP.active=false;rpTraffic(true);const s=RP.saved;if(s){P.pos.copy(s.pos);P.q.copy(s.q);camMode=s.cam;Object.assign(orb,s.orb);Object.assign(look,s.look);if(s.th!==undefined){setTime(s.th);TIME.rate=s.rate}}camSnap=true;
  document.body.classList.remove('replaying');$('#replay').hidden=true;plane.position.copy(P.pos);plane.quaternion.copy(P.q);paused=true;pauseMenu(true)}
 function replayFrame(dt,t){const D=recDur();if(RP.playing){if(RP.exp)RP.t=RP.inT+(performance.now()-RP.exp.t0)/1000*RP.speed;else RP.t+=dt*RP.speed;const end=RP.exp?RP.outT:D;if(RP.t>=end){RP.t=end;if(RP.exp)rpExportStop(false);else RP.playing=false}}
  const r=recAt(RP.t);if(!r)return;const{a,b,f}=r;P.pos.set(lerp(a.x,b.x,f),lerp(a.y,b.y,f),lerp(a.z,b.z,f));const qa=new THREE.Quaternion(a.qx,a.qy,a.qz,a.qw),qb=new THREE.Quaternion(b.qx,b.qy,b.qz,b.qw);P.q.copy(qa).slerp(qb,f);
+ // la hora del día tal como estaba en ese momento del vuelo
+ if(a.th!==undefined){let tb=b.th;if(tb<a.th-12)tb+=24;const h=(lerp(a.th,tb,f)+24)%24;if(Math.abs(h-RP.th)>1/240){RP.th=h;setTime(h)}}
  plane.position.copy(P.pos);plane.quaternion.copy(P.q);const L={};LKEYS.forEach((k,i)=>L[k]=!!(a.lb&1<<i));
  animA320(plane,{flap:lerp(a.flap,b.flap,f),gear:lerp(a.gear,b.gear,f),gearT:a.gearT,spoil:lerp(a.spoil,b.spoil,f),ail:lerp(a.ail,b.ail,f),elev:lerp(a.elev,b.elev,f),rud:lerp(a.rud,b.rud,f),wheelSpd:a.g?lerp(a.ws,b.ws,f)*(RP.playing?RP.speed:0):0,tilt:a.g?0:1,n1:lerp(a.n1,b.n1,f),rev:a.rev,doors:a.doors,lights:a.lb?L:NOLIGHTS,night:TOD!=='day'},dt*(RP.playing?RP.speed:0),t);
  camMode=RP.cam;updCam(Math.max(dt,.016),{hdg:lerp(a.hdg,b.hdg,f),ias:a.ias});
@@ -3083,7 +3089,7 @@ function replayFrame(dt,t){const D=recDur();if(RP.playing){if(RP.exp)RP.t=RP.inT
  if(performance.now()-RP.lastUI>120){RP.lastUI=performance.now();rpUI(false,a)}}
 function rpUI(full,a){const D=recDur(),s=$('#rp_seek');if(full){s.max=D;s.step=.1}if(document.activeElement!==s)s.value=RP.t;
  $('#rp_time').textContent=fmtT(RP.t)+' / '+fmtT(D);$('#rp_play').textContent=RP.playing?'❚❚':'▶';
- a=a||(recAt(RP.t)||{}).a;if(a)$('#rp_data').textContent=`${Math.round(a.ias)} kt · ${Math.round(a.alt)} ft · ${a.vs>0?'+':''}${Math.round(a.vs)} ft/min · rumbo ${String(Math.round((a.hdg*R2D+360)%360)).padStart(3,'0')}°${a.g?' · en tierra':''}`;
+ a=a||(recAt(RP.t)||{}).a;if(a)$('#rp_data').textContent=`${Math.round(a.ias)} kt · ${Math.round(a.alt)} ft · ${a.vs>0?'+':''}${Math.round(a.vs)} ft/min · rumbo ${String(Math.round((a.hdg*R2D+360)%360)).padStart(3,'0')}°${a.g?' · en tierra':''}${a.th!==undefined?' · '+fmtH(a.th):''}`;
  const w=D||1;$('#rp_range').style.left=(RP.inT/w*100)+'%';$('#rp_range').style.width=((RP.outT-RP.inT)/w*100)+'%';$('#rp_inout').textContent='Video: '+fmtT(RP.inT)+' → '+fmtT(RP.outT)+' ('+fmtT(RP.outT-RP.inT)+')';
  document.querySelectorAll('#replay [data-cam]').forEach(b=>b.classList.toggle('on',+b.dataset.cam===RP.cam));document.querySelectorAll('#replay [data-sp]').forEach(b=>b.classList.toggle('on',+b.dataset.sp===RP.speed));
  const ex=$('#rp_exp');ex.textContent=RP.exp?'■ Detener ('+Math.round((RP.t-RP.inT)/Math.max(.1,RP.outT-RP.inT)*100)+'%)':'⬇ Exportar video'}
@@ -3364,11 +3370,13 @@ function gfxContacts(){const ext=plane&&plane.userData.ext,PP=plane&&plane.userD
  ext.traverse(o=>{if(!o.isMesh||skip.has(o)||!o.geometry||!o.geometry.attributes.position)return;const pa=o.geometry.attributes.position,mt=new THREE.Matrix4().multiplyMatrices(inv,o.matrixWorld);
   for(let i=0;i<pa.count;i+=Math.max(1,Math.floor(pa.count/400))){v.fromBufferAttribute(pa,i).applyMatrix4(mt);if(v.z>zg+2){const sc=v.y-(v.z-zg)*.22;if(sc<tv){tv=sc;tail=v.clone()}}
    if(!tipR||v.x>tipR.x)tipR=v.clone();if(!tipL||v.x<tipL.x)tipL=v.clone()}});
- const eng=[],bb=new THREE.Box3();for(const f of PP.fans||[]){f.getWorldPosition(v);const l=v.clone().applyMatrix4(inv);bb.setFromObject(f);l.y-=Math.max(.5,(bb.max.y-bb.min.y)/2+.15);eng.push(l)}
+ // motores: el punto más bajo real de la góndola (no una estimación)
+ const eng=[];for(const f of PP.fans||[]){const E=f.parent;let low=null;E.updateMatrixWorld(true);E.traverse(o=>{if(!o.isMesh||!o.geometry||!o.geometry.attributes.position)return;const pa=o.geometry.attributes.position,mt=new THREE.Matrix4().multiplyMatrices(inv,o.matrixWorld);
+   for(let i=0;i<pa.count;i++){v.fromBufferAttribute(pa,i).applyMatrix4(mt);if(!low||v.y<low.y)low=v.clone()}});if(low){low.eng=1;eng.push(low)}}
  return plane.userData.contacts=[tail,tipL,tipR,...eng].filter(Boolean)}
 function gfxSparksTick(dt){if(!GFX.sparks||!plane||!P.pos)return;const agl=P.pos.y-gAt(P.pos.x,P.pos.z);if(agl>40)return;const C=gfxContacts(),ext=plane.userData.ext;if(!C||!ext)return;
  const sp=P.vel.length();if(sp<3)return;const v=new V3();for(const c of C){v.copy(c);if(Math.abs(c.x)>3&&FLEX.u)v.y+=FLEX.u.uFlex.value*flexBend(c.x);v.applyMatrix4(ext.matrixWorld);const gy=gAt(v.x,v.z);
-  if(v.y<gy+.12){for(let k=0;k<Math.min(14,2+sp*.25);k++){const a=Math.random()*Math.PI*2,s=2+Math.random()*7;fxEmit(v.x,gy+.15,v.z,P.vel.x*.55+Math.cos(a)*s,1+Math.random()*4,P.vel.z*.55+Math.sin(a)*s,.3+Math.random()*.6,1.6,.4,1,.8+Math.random()*.2,.35,1,9.8,1.2)}
+  if(v.y<gy+(c.eng?-.02:.12)){for(let k=0;k<Math.min(14,2+sp*.25);k++){const a=Math.random()*Math.PI*2,s=2+Math.random()*7;fxEmit(v.x,gy+.15,v.z,P.vel.x*.55+Math.cos(a)*s,1+Math.random()*4,P.vel.z*.55+Math.sin(a)*s,.3+Math.random()*.6,1.6,.4,1,.8+Math.random()*.2,.35,1,9.8,1.2)}
    if(!GX.scrapeT||performance.now()-GX.scrapeT>1500){GX.scrapeT=performance.now();toast('¡Contacto con el suelo!',1200)}}}}
 function gfxSmokeTick(dt){if(!plane||!P.pos)return;const g=P.onGround;if(g&&!GX.wasGround){const gs=Math.hypot(P.vel.x,P.vel.z);if(gs>25&&GFX.smoke)GX.smokeT=1.1}GX.wasGround=g;
  if(GX.smokeT>0&&g){GX.smokeT-=dt;const PP=plane.userData.P,v=new V3();for(const m of PP.mg||[]){m.getWorldPosition(v);const gy=gAt(v.x,v.z);for(let k=0;k<4;k++)fxEmit(v.x+(Math.random()-.5)*1.5,gy+.6,v.z+(Math.random()-.5)*1.5,P.vel.x*.25+(Math.random()-.5)*2,.6+Math.random()*1.2,P.vel.z*.25+(Math.random()-.5)*2,1.6+Math.random()*1.4,2.5,12+Math.random()*7,.88,.88,.86,.7*Math.min(1,GX.smokeT),-.15,.9)}}}
@@ -3603,6 +3611,11 @@ function altFmt(ft,sayIt){const r=transApt(),fl=altFt()>r.tl*100,n=Math.round(ft
 const MSG_KINDS={reqdes:'Solicitar descenso a',reqclb:'Solicitar ascenso a',repdes:'Informar: descendiendo a',repclb:'Informar: ascendiendo a',reqhold:'Solicitar espera a'};
 function msgSend(){const k=$('#msgk').value,raw=$('#msgalt').value.trim().toUpperCase(),m=raw.match(/^(FL)?\s*(\d{2,5})$/);
  if(!running)return;if(!m){toast('Escribí la altitud: por ejemplo 5000 o FL050',2200);return}let ft=+m[2];if(m[1]||ft<1000)ft*=100;if(ft<1000||ft>41000){toast('Altitud fuera de rango (1000 a 41000 ft)',2000);return}
+ const cur=altFt(),up=k==='reqclb'||k==='repclb',dn=k==='reqdes'||k==='repdes';
+ // el copiloto frena el mensaje si no tiene sentido (ascenso pedido estando más arriba, o descenso estando más abajo)
+ if((up&&ft<cur-200)||(dn&&ft>cur+200)){SND.click();const q=altFmt(ft),now=altFmt(cur),who=CREW.mode==='pf'?'Copiloto':'Capitán';
+  crewSay(up?`${who}, ojo: ya estamos a ${now}, por encima de ${q}. Para bajar hay que pedir descenso, no ascenso. No lo mando a la torre.`:`${who}, ojo: estamos a ${now}, por debajo de ${q}. Para subir hay que pedir ascenso, no descenso. No lo mando a la torre.`);
+  toast(up?`Estás por encima de ${q}: pedí descenso`:`Estás por debajo de ${q}: pedí ascenso`,3000);return}
  SND.click();$('#msgalt').value='';const r=transApt(),me=CS(),ff=altFmt(ft),fs=altFmt(ft,true);
  const txt={reqdes:[`${me}, solicito descenso a ${ff}.`,`solicito descenso a ${fs}`],reqclb:[`${me}, solicito ascenso a ${ff}.`,`solicito ascenso a ${fs}`],
   repdes:[`${me}, descendiendo a ${ff}.`,`descendiendo a ${fs}`],repclb:[`${me}, ascendiendo a ${ff}.`,`ascendiendo a ${fs}`],reqhold:[`${me}, solicito espera a ${ff}.`,`solicito espera a ${fs}`]}[k];
