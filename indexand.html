@@ -189,6 +189,13 @@ function fbm(x,y,o=5){let s=0,a=.5,n=0;for(let k=0;k<o;k++){s+=a*vn(x,y);n+=a;a*
 function ridge(x,y,o=5){let s=0,a=.5,n=0;for(let k=0;k<o;k++){const r=1-Math.abs(2*vn(x+17.3*k,y-9.1*k)-1);s+=a*r*r;n+=a;a*=.5;x*=2.1;y*=2.1}return s/n}
 let SEED=7;const rnd=()=>(SEED=(SEED*16807)%2147483647)/2147483647;
 
+/* Isla Nevada (Snow Island): valle con fiordo y río; ejes: s a lo largo del valle (rumbo 030), c lateral (+ = este) */
+const NEV={cx:84000,cz:-80000,dx:.5,dz:-.866,rx:.866,rz:.5,R:20000,
+ peaks:[[7600,6900,1800,1500],[-3500,4200,1500,1350],[4200,-4300,1400,1250],[-7500,-3800,1600,1150],[10500,-2600,1200,900],[1200,5600,1300,1100],[-9500,3600,1300,900],[6500,-6200,1100,800]]};
+const nevS=(x,z)=>(x-NEV.cx)*NEV.dx+(z-NEV.cz)*NEV.dz,nevC=(x,z)=>(x-NEV.cx)*NEV.rx+(z-NEV.cz)*NEV.rz;
+const nevXZ=(s,c)=>[NEV.cx+NEV.dx*s+NEV.rx*c,NEV.cz+NEV.dz*s+NEV.rz*c];
+const nevFjordC=s=>-650+520*Math.sin(s/2900)+260*Math.sin(s/1300+1),nevFjordW=s=>760+clamp(-(s+2400)/12000,0,1)*1000;
+const nevRiverC=s=>-650+170*Math.sin(s/880)+110*Math.sin(s/2300+2);
 /* aeropuertos: en coordenadas locales del aeropuerto, -z = rumbo de la pista, +x = derecha */
 const RWY=[
  {name:'Isla Grande',code:'SAIG',cx:0,cz:0,hdg:0,len:3000,wid:45,elev:15,ends:['36','18'],gates:[-220,-60,100],kind:'regional',main:true},
@@ -204,7 +211,10 @@ const RWY=[
  {name:'Lola Internacional',code:'SALO',at:[-505,175],hdg:60,len:2400,wid:45,elev:20,ends:['06','24'],gates:[],kind:'hubx',main:false},
  // Isla Soleada (Sunny Island): aeropuerto regional con aproximación visual (solo A320) y el resort Aurelia (solo PC-12)
  {name:'Bahía Soleada',code:'SABS',cx:-87500,cz:-74200,hdg:270,len:2400,wid:45,elev:12,ends:['27','09'],gates:[-60,100],kind:'regional',main:true,visual:true,a320only:true},
- {name:'Aurelia Resort',code:'SAAR',cx:-88800,cz:-68800,hdg:90,len:900,wid:23,elev:6,ends:['09','27'],gates:[],kind:'aerodrome',surface:'asphalt',main:true,resort:true}];
+ {name:'Aurelia Resort',code:'SAAR',cx:-88800,cz:-68800,hdg:90,len:900,wid:23,elev:6,ends:['09','27'],gates:[],kind:'aerodrome',surface:'asphalt',main:true,resort:true,ctl:'SABS'},
+ // Isla Nevada: aeropuerto regional en el valle del fiordo (pista resbalosa, ILS) y un aeródromo de montaña con pista de nieve (solo PC-12)
+ {name:'Puerto Glaciar',code:'SAPG',cx:84750,cz:-81299,hdg:30,len:2700,wid:45,elev:30,ends:['03','21'],gates:[-60,100],kind:'regional',main:true,snow:true,slip:.25},
+ {name:'Cerro Nevado',code:'SACN',cx:91103,cz:-81903,hdg:150,len:780,wid:25,elev:960,ends:['15','33'],gates:[],kind:'aerodrome',surface:'snow',main:true,snow:true,slip:.4,noCorr:true,ctl:'SAPG'}];
 RWY.forEach(r=>{const h=r.hdg*D2R;r.dx=Math.sin(h);r.dz=-Math.cos(h);r.rx=-r.dz;r.rz=r.dx});
 const aptW=(r,lx,lz)=>[r.cx+r.rx*lx-r.dx*lz,r.cz+r.rz*lx-r.dz*lz];
 function rwyEnd(r,e){const ax=e?-r.dx:r.dx,az=e?-r.dz:r.dz;return{r,e,name:r.ends[e],ax,az,tx:r.cx-ax*r.len/2,tz:r.cz-az*r.len/2,hdg:(r.hdg+(e?180:0))%360,elev:r.elev}}
@@ -223,6 +233,23 @@ function sunM(x,z){const S=SUN;if(Math.hypot(x-S.cx,z-S.cz)>S.R+6500)return 0;
  const wx=x+(fbm(x/5200+3,z/5200+11,3)-.5)*4200,wz=z+(fbm(x/5200-9,z/5200+4,3)-.5)*4200;
  const dO=Math.hypot(wx-S.cx,wz-S.cz),dB=Math.hypot(wx-S.cx,wz-S.cz-S.by),w=(fbm(x/1500+7,z/1500-3,4)-.5)*900+(fbm(x/450,z/450,2)-.5)*160;
  const sd=v=>v<0?v*3:v;let m=(sd(Math.min(S.R-dO,dB-S.Rb)+w)+1100)/4000;const q=Math.hypot((x-S.sm.x+(fbm(x/900,z/900+5,3)-.5)*900)/S.sm.rx,(z-S.sm.z+(fbm(x/900+8,z/900,3)-.5)*700)/S.sm.rz)*(1+(fbm(x/600-4,z/600,2)-.5)*.25);m=Math.max(m,(sd((1-q)*S.sm.rz)+1100)/4000);return m}
+// "m" de la Isla Nevada: elipse larga sobre el valle, costa deformada
+function nevM(x,z){if(Math.abs(x-NEV.cx)>NEV.R||Math.abs(z-NEV.cz)>NEV.R)return 0;
+ const wx=x+(fbm(x/4800+21,z/4800-6,3)-.5)*3800,wz=z+(fbm(x/4800-13,z/4800+9,3)-.5)*3800,s=nevS(wx,wz)-300,c=nevC(wx,wz)+600;
+ const q=Math.hypot(s/14800,c/10200),w=(fbm(x/1400-2,z/1400+8,4)-.5)*.16+(fbm(x/420,z/420,2)-.5)*.03;return clamp((1-q+w)*1.9,0,1.2)}
+function nevH(x,z,m,mnt){const s=nevS(x,z),c=nevC(x,z),ls=smooth(clamp(m/.25,0,1));
+ const floor=18+clamp((s+2400)/11000,0,1)*55+clamp((s-8500)/3000,0,1)*120;
+ // las paredes del valle: crecen lejos del eje
+ const vw=smooth(clamp((Math.abs(c+(c<0?-200:-600))-1500)/2600,0,1));
+ let pk=0;for(const[ps,pc,sg,hh]of NEV.peaks){const ds=s-ps,dc=c-pc;pk+=hh*Math.exp(-(ds*ds+dc*dc)/(2*sg*sg))}
+ const rg=ridge(x/3600+40,z/3600-12,5);
+ let h=floor+(rg*1500*vw*Math.max(mnt,.25)+pk*(.6+.4*rg))*smooth(clamp(m*1.3,0,1))+(fbm(x/600,z/600,3)-.5)*14;
+ h=lerp(-90,h,ls);
+ // fiordo: agua profunda con paredes empinadas
+ if(s<-2200){const dc=Math.abs(c-nevFjordC(s)),W=nevFjordW(s)/2,k=smooth(clamp((-2200-s)/700,0,1));h=lerp(h,lerp(-55,h,smooth(clamp((dc-W)/380,0,1))),k)}
+ // cauce del río
+ if(s>-2400&&s<10500){const dr=Math.abs(c-nevRiverC(s));if(dr<260)h-=7*smooth(1-dr/260)}
+ return h}
 function sunHills(x,z){let h=0;for(const[hx,hz,sg,hh]of SUN.hills){const d2=(x-hx)**2+(z-hz)**2;h+=hh*Math.exp(-d2/(2*sg*sg))}return h*(.85+.3*ridge(x/1500,z/1500,3))}
 const STORMS=[{x:26000,z:-14000,r:3600,top:9500},{x:-24000,z:-16000,r:4500,top:10500},{x:40000,z:34000,r:4200,top:9000},{x:-26000,z:28000,r:4800,top:11000},{x:8000,z:-40000,r:3800,top:9800}];
 STORMS.push({x:9e6,z:9e6,r:3300,top:10500,ap:true});
@@ -231,18 +258,19 @@ function segD(px,pz,ax,az,bx,bz){const vx=bx-ax,vz=bz-az,t=clamp(((px-ax)*vx+(pz
 function rawH(x,z){
  let m=0,beach=0;const p=.72+.56*fbm(x/3500+50,z/3500-20,4);
  for(const[ix,iz,r,bf]of ISL){const e=1-Math.hypot(x-ix,z-iz)*(bf?(.86+.28*fbm(x/5000,z/5000,3)):p)/r;if(e>m){m=e;beach=bf||0}}
- let sunny=false;{const sm=sunM(x,z);if(sm>m){m=sm;sunny=true}}
+ let sunny=false,snowy=false;{const sm=sunM(x,z);if(sm>m){m=sm;sunny=true}}{const nm=nevM(x,z);if(nm>m){m=nm;sunny=false;snowy=true}}
  m=clamp(m,0,1);let mnt=1;
- for(const r of RWY){const L=r.len/2+22000;mnt*=smooth(clamp((segD(x,z,r.cx-r.dx*L,r.cz-r.dz*L,r.cx+r.dx*L,r.cz+r.dz*L)-900)/2600,0,1))}
+ for(const r of RWY){if(r.noCorr)continue;const L=r.len/2+22000;mnt*=smooth(clamp((segD(x,z,r.cx-r.dx*L,r.cz-r.dz*L,r.cx+r.dx*L,r.cz+r.dz*L)-900)/2600,0,1))}
  let h;
- if(sunny)h=lerp(-70,-24+60*smooth(clamp(m*1.6,0,1))+sunHills(x,z)*smooth(clamp(m*1.8,0,1))+(fbm(x/700,z/700,3)-.5)*12,smooth(clamp(m/.2,0,1)));
+ if(snowy)h=nevH(x,z,m,mnt);
+ else if(sunny)h=lerp(-70,-24+60*smooth(clamp(m*1.6,0,1))+sunHills(x,z)*smooth(clamp(m*1.8,0,1))+(fbm(x/700,z/700,3)-.5)*12,smooth(clamp(m/.2,0,1)));
  else if(beach){h=-26+62*smooth(clamp(m*1.6,0,1))+m*m*ridge(x/5200,z/5200)*500*mnt+(fbm(x/700,z/700,3)-.5)*14;
   const dm=Math.hypot(x-55000,z-63500);h+=1350*Math.exp(-dm*dm/(2*2700*2700))*(.75+.25*ridge(x/1800,z/1800))}
  else h=-70+190*Math.pow(m,.7)+m*m*ridge(x/5200,z/5200)*2300*mnt+(fbm(x/700,z/700,3)-.5)*40;
  {const C=SUN.city;if(Math.abs(x-C.x)<C.w/2+700&&Math.abs(z-C.z)<C.l/2+700){const t=Math.max(Math.abs(x-C.x)-C.w/2,Math.abs(z-C.z)-C.l/2,0);h=lerp(h,clamp(h,10,22),1-smooth(clamp(t/700,0,1)))}}
  if(Math.abs(x-CITY.x)<CITY.w/2+800&&Math.abs(z-CITY.z)<CITY.l/2+800){const t=Math.max(Math.abs(x-CITY.x)-CITY.w/2,Math.abs(z-CITY.z)-CITY.l/2,0);h=lerp(h,Math.max(h,14),1-smooth(clamp(t/800,0,1)))}
  for(const r of RWY){const la=(x-r.cx)*r.dx+(z-r.cz)*r.dz,lc=(x-r.cx)*r.rx+(z-r.cz)*r.rz,ad=r.kind==='aerodrome';
-  const t=ad?Math.hypot(Math.max(0,Math.abs(la)-(r.len/2+400)),Math.max(0,Math.abs(lc-40)-220)):r.kind==='hub'?Math.hypot(Math.max(0,Math.abs(la)-(r.len/2+700)),Math.max(0,Math.abs(lc-400)-1500)):Math.hypot(Math.max(0,Math.abs(la)-(r.len/2+700)),Math.max(0,Math.abs(lc-(r.kind==='intl'?200:150))-(r.kind==='intl'?800:600)));
+  const t=ad?Math.hypot(Math.max(0,Math.abs(la)-(r.len/2+(r.noCorr?1000:400))),Math.max(0,Math.abs(lc-40)-220)):r.kind==='hub'?Math.hypot(Math.max(0,Math.abs(la)-(r.len/2+700)),Math.max(0,Math.abs(lc-400)-1500)):Math.hypot(Math.max(0,Math.abs(la)-(r.len/2+700)),Math.max(0,Math.abs(lc-(r.kind==='intl'?200:150))-(r.kind==='intl'?800:600)));
   const B=ad?900:1600;if(t<B)h=lerp(h,r.elev,smooth(1-t/B))}
  return h}
 const WS=210000,GN=window.MOBILE?560:760,CELL=WS/GN,HG=new Float32Array((GN+1)*(GN+1));
@@ -252,7 +280,11 @@ const gAt=(x,z)=>Math.max(0,hAt(x,z));
 function onRwy(x,z,m=0){for(const r of RWY){const la=(x-r.cx)*r.dx+(z-r.cz)*r.dz,lc=(x-r.cx)*r.rx+(z-r.cz)*r.rz;if(Math.abs(la)<r.len/2+m&&Math.abs(lc)<r.wid/2+m)return r}return null}
 const mix3=(a,b,t)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t];
 const C_SAND=[.82,.76,.56],C_GR=[.37,.53,.25],C_FO=[.17,.32,.15],C_RK=[.46,.43,.39],C_SN=[.95,.96,.98],C_DEEP=[.1,.28,.33];
-function tcol(h,sl,x,z){const n=fbm(x/900,z/900,3);let c=mix3(C_GR,C_FO,smooth(clamp((n-.45)*5,0,1)));
+const C_SN2=[.86,.89,.94],C_RK2=[.33,.32,.33];
+function tcol(h,sl,x,z){const n=fbm(x/900,z/900,3);
+ if(Math.abs(x-NEV.cx)<NEV.R&&Math.abs(z-NEV.cz)<NEV.R&&h>-2&&nevM(x,z)>.02){// Isla Nevada: todo blanco, roca en las paredes empinadas
+  let c=mix3([.8,.83,.88],[.7,.74,.81],smooth(clamp((n-.4)*3,0,1)));if(sl>.22)c=mix3(c,C_RK2,clamp((sl-.22)*2.2,0,.88));if(h>1300)c=mix3(c,[.9,.92,.95],clamp((h-1300)/300,0,.7));if(h<3)c=mix3(c,[.55,.55,.52],clamp((3-h)/3,0,1));return c}
+ let c=mix3(C_GR,C_FO,smooth(clamp((n-.45)*5,0,1)));
  if(h>350)c=mix3(c,C_RK,smooth(clamp((h-350)/500,0,1)));if(sl>.45)c=mix3(c,C_RK,clamp((sl-.45)*3,0,1));
  const sl2=1150+n*300;if(h>sl2)c=mix3(c,C_SN,smooth(clamp((h-sl2)/150,0,1)));
  if(h<6)c=mix3(c,C_SAND,clamp((6-h)/5,0,1));if(h<0)c=mix3(C_SAND,C_DEEP,clamp(-h/50,0,1));return c}
@@ -798,9 +830,9 @@ function buildTrees(){SEED=4242;const con=mergeGeos([tC(.0,2.6,7,0,5,0,7),tC(.35
  const ok=(x,z)=>{for(const r of RWY){const la=(x-r.cx)*r.dx+(z-r.cz)*r.dz,lc=(x-r.cx)*r.rx+(z-r.cz)*r.rz;if(Math.abs(la)<r.len/2+900&&lc>(r.kind==='hub'?-1300:-700)&&lc<(r.kind==='intl'?1300:r.kind==='hub'?2000:950))return false}
   if(Math.abs(x-CITY.x)<CITY.w/2+300&&Math.abs(z-CITY.z)<CITY.l/2+300)return false;return true};
  for(let t=0;t<200000&&(A.count<TREES_N||B.count<TREES_N);t++){const x=(rnd()-.5)*WS*.96,z=(rnd()-.5)*WS*.96,h=hAt(x,z);if(h<12||h>900)continue;const f=fbm(x/2600,z/2600,3);if(f<.5&&rnd()>.06)continue;
-  if(Math.abs(hAt(x+40,z)-h)+Math.abs(hAt(x,z+40)-h)>40||!ok(x,z))continue;const pine=h>260?rnd()<.8:rnd()<.35,m=pine?A:B;if(m.count>=TREES_N)continue;
+  if(Math.abs(hAt(x+40,z)-h)+Math.abs(hAt(x,z+40)-h)>40||!ok(x,z))continue;const snw=Math.abs(x-NEV.cx)<NEV.R&&Math.abs(z-NEV.cz)<NEV.R&&nevM(x,z)>.02;if(snw&&h>650)continue;const pine=snw||(h>260?rnd()<.8:rnd()<.35),m=pine?A:B;if(m.count>=TREES_N)continue;
   const s=.8+rnd()*.9;p.set(x,h-.3,z);q.setFromAxisAngle(up.set(0,1,0),rnd()*6.28);sc.set(s,s*(.85+rnd()*.4),s);M4.compose(p,q,sc);m.setMatrixAt(m.count,M4);
-  col.setHSL(pine?.33+rnd()*.05:.24+rnd()*.08,.45+rnd()*.2,pine?.17+rnd()*.07:.22+rnd()*.1);m.setColorAt(m.count,col);m.count++}
+  if(snw)col.setHSL(.4,.12+rnd()*.1,.45+rnd()*.25);else col.setHSL(pine?.33+rnd()*.05:.24+rnd()*.08,.45+rnd()*.2,pine?.17+rnd()*.07:.22+rnd()*.1);m.setColorAt(m.count,col);m.count++}
  for(const m of[A,B]){m.instanceMatrix.needsUpdate=true;if(m.instanceColor)m.instanceColor.needsUpdate=true}}
 /* --- posiciones remotas (APRON): sin manga, con escalera y ómnibus --- */
 function addRemote(r,grp,sx,a,name){const[x,z]=aptW(r,sx,a);const gt={r,a,i:GATES.filter(g=>g.r===r).length,x,z,hdg:(r.hdg+90)%360,remote:true,sx,name,jw:{a,grp,get ext(){return 0},set ext(v){},get tgt(){return 0},set tgt(v){},dock:null,update(){}}};GATES.push(gt);return gt}
@@ -921,10 +953,10 @@ function buildAirport(r){r.grpRef=null;
  const flat=(w,l,x,z,mat,y)=>{const g=new THREE.PlaneGeometry(w,l);g.rotateX(-Math.PI/2);const m=new THREE.Mesh(g,mat);m.position.set(x,y,z);grp.add(m);return m};
  const box=(w,h,l,x,z,c,y=0,o)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,l),PM(c,null,o));m.position.set(x,y+h/2,z);grp.add(m);return m};
  const AD=r.kind==='aerodrome';
- flat(r.wid,r.len,0,0,PM(0xffffff,AD&&r.surface==='grass'?grassRwyTex(r.ends[0],r.ends[1]):rwyTex(r.ends[0],r.ends[1])),.14);
+ flat(r.wid,r.len,0,0,PM(0xffffff,AD&&r.surface==='grass'?grassRwyTex(r.ends[0],r.ends[1]):AD&&r.surface==='snow'?snowRwyTex(r.ends[0],r.ends[1]):rwyTex(r.ends[0],r.ends[1])),.14);
  const tt=twyTex(),tw=(w,l,x,z,rot,y=.1)=>{const t=tt.clone();t.needsUpdate=true;t.repeat.set(1,l/40);const m=flat(w,l,x,z,PM(0xffffff,t),y);if(rot)m.rotation.y=rot;return m};
  grp.updateMatrixWorld();
- if(AD){flat(60,120,80,0,PM(r.surface==='grass'?0x6f8a4a:0x7d8084),.1);tw(15,50,37,0,Math.PI/2,.11);box(30,9,24,95,-40,0xc8ccd0);box(30,1,24.5,95,-40,0x8a3a2a,9);
+ if(AD){flat(60,120,80,0,PM(r.surface==='grass'?0x6f8a4a:r.surface==='snow'?0xdfe6ee:0x7d8084),.1);tw(15,50,37,0,Math.PI/2,.11);box(30,9,24,95,-40,0xc8ccd0);box(30,1,24.5,95,-40,0x8a3a2a,9);
   const pole=new THREE.Mesh(new THREE.CylinderGeometry(.12,.12,7,8),PM(0xdddddd));pole.position.set(45,3.5,60);grp.add(pole);
   const sock=new THREE.Mesh(new THREE.ConeGeometry(.6,3,10,1,true),PM(0xff6a10,null,{side:THREE.DoubleSide}));sock.rotation.z=Math.PI/2;sock.position.set(46.5,6.6,60);grp.add(sock);
   towers.push({pos:new V3(110,15,70).applyMatrix4(grp.matrixWorld),r});addRemote(r,grp,81.2,25,'A1');
@@ -955,7 +987,7 @@ function buildAirport(r){r.grpRef=null;
  if(!AD&&r.kind!=='hubx')for(let z=-r.len/2+60;z<=r.len/2-60;z+=50){add(137,.5,z,BL);add(163,.5,z,BL)}
  const lg=new THREE.BufferGeometry();lg.setAttribute('position',new THREE.Float32BufferAttribute(pts,3));lg.setAttribute('color',new THREE.Float32BufferAttribute(cols,3));
  const lp=new THREE.Points(lg,new THREE.PointsMaterial({size:3,sizeAttenuation:false,vertexColors:true}));grp.add(lp);aptPts.push(lp);
- if(!(AD&&r.surface==='grass'))for(const e of[0,1]){const s=e?-1:1,pp=[],pc=[];for(let i=0;i<4;i++){pp.push(s*-(r.wid/2+15+i*9),1,s*(r.len/2-(AD?150:300)));pc.push(1,0,0)}
+ if(!(AD&&(r.surface==='grass'||r.surface==='snow')))for(const e of[0,1]){const s=e?-1:1,pp=[],pc=[];for(let i=0;i<4;i++){pp.push(s*-(r.wid/2+15+i*9),1,s*(r.len/2-(AD?150:300)));pc.push(1,0,0)}
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pp,3));g.setAttribute('color',new THREE.Float32BufferAttribute(pc,3));
   grp.add(new THREE.Points(g,new THREE.PointsMaterial({size:6,sizeAttenuation:false,vertexColors:true})));
   const wp=[];for(let i=0;i<4;i++)wp.push(new V3(pp[i*3],pp[i*3+1],pp[i*3+2]).applyMatrix4(grp.matrixWorld));papi.push({g,wp})}
@@ -968,16 +1000,29 @@ function makeGate(r,gg,a,i,x,z,hdg,dual){const jw=makeJetway(gg,a);const gt={r,a
  const vc=document.createElement('canvas');vc.width=256;vc.height=320;const vt=new THREE.CanvasTexture(vc);const hb=new THREE.Mesh(new THREE.BoxGeometry(.4,3.2,2.6),new THREE.MeshPhongMaterial({color:0x2a2f35}));hb.position.set(324.9,6.6,a);gg.add(hb);
  const vm=new THREE.Mesh(new THREE.PlaneGeometry(2.2,2.75),new THREE.MeshBasicMaterial({map:vt,fog:false}));vm.position.set(324.68,6.6,a);vm.rotation.y=-Math.PI/2;gg.add(vm);gt.vd={c:vc,g:vc.getContext('2d'),t:vt,key:''};
  const sg=new THREE.Mesh(new THREE.BoxGeometry(4,3,.4),new THREE.MeshPhongMaterial({color:0x1c2330,shininess:5,specular:0x111111}));sg.position.set(327,19.5,a+12);gg.add(sg);return gt}
+// pista de nieve compactada: blanca con huellas y balizas naranjas en los bordes
+function snowRwyTex(a,b){const c=document.createElement('canvas');c.width=64;c.height=1024;const g=c.getContext('2d');g.fillStyle='#e6ecf2';g.fillRect(0,0,64,1024);
+ for(let i=0;i<2200;i++){const v=Math.random()<.5?190:255;g.fillStyle=`rgba(${v-10},${v},${v+5},${Math.random()*.35})`;g.fillRect(Math.random()*64,Math.random()*1024,2+Math.random()*3,4+Math.random()*8)}
+ g.fillStyle='rgba(150,160,175,.28)';for(const x of[20,40])for(let y=0;y<1024;y+=8)g.fillRect(x-3+Math.sin(y/90)*1.5,y,6,8);
+ g.fillStyle='#ff6a10';for(let y=0;y<1024;y+=60){g.fillRect(1,y,4,10);g.fillRect(59,y,4,10)}g.fillStyle='#4a5560';g.font='bold 22px B612, Arial';g.textAlign='center';g.fillText(a,32,1000);g.save();g.translate(32,24);g.rotate(Math.PI);g.fillText(b,0,0);g.restore();
+ const t=new THREE.CanvasTexture(c);t.anisotropy=8;return t}
 function grassRwyTex(a,b){const c=document.createElement('canvas');c.width=64;c.height=1024;const g=c.getContext('2d');g.fillStyle='#5d7a3a';g.fillRect(0,0,64,1024);
  for(let i=0;i<2500;i++){g.fillStyle=`rgba(${Math.random()<.5?30:120},${Math.random()<.5?60:140},20,${Math.random()*.25})`;g.fillRect(Math.random()*64,Math.random()*1024,2,5)}
  g.fillStyle='#f0f0f0';for(let y=0;y<1024;y+=60){g.fillRect(1,y,4,14);g.fillRect(59,y,4,14)}g.font='bold 22px B612, Arial';g.textAlign='center';g.fillText(a,32,1000);g.save();g.translate(32,24);g.rotate(Math.PI);g.fillText(b,0,0);g.restore();
  const t=new THREE.CanvasTexture(c);t.anisotropy=8;return t}
+let JWWIN=null;const JWGL=new THREE.MeshPhongMaterial({color:0x9fc3dc,transparent:true,opacity:.22,shininess:120,specular:0xffffff,depthWrite:false});
+function jwWinTex(){const c=document.createElement('canvas');c.width=128;c.height=128;const g=c.getContext('2d');g.fillStyle='#ffffff';g.fillRect(0,0,128,128);
+ g.fillStyle='rgba(0,0,0,.08)';for(let y=0;y<128;y+=16)g.fillRect(0,y,128,1);g.clearRect(12,22,104,52);g.strokeStyle='#5d646c';g.lineWidth=3;g.strokeRect(12,22,104,52);
+ const t=new THREE.CanvasTexture(c);t.wrapS=THREE.RepeatWrapping;return t}
 function makeJetway(grp,a,o={}){const RX=o.rx||324,RZ=a-(o.back||14),RSX=o.restX||318.5,RSZ=a-(o.restB||9),Y0=o.y||0;
  const M=new THREE.MeshPhongMaterial({color:0xa4abb3,shininess:30}),D=new THREE.MeshPhongMaterial({color:0x3c4148}),Gl=new THREE.MeshPhongMaterial({color:0x2b3f55,shininess:100,specular:0x99bbdd});
  M.side=THREE.DoubleSide;const FL=new THREE.MeshPhongMaterial({color:0x3a4a6a}),LT=new THREE.MeshBasicMaterial({color:0xfff3d6});
  const rot=new THREE.Mesh(new THREE.CylinderGeometry(2.4,2.4,5.5+Y0,16),M);rot.position.set(RX,2.6+Y0/2,RZ);grp.add(rot);
- const tun=new THREE.Group();grp.add(tun);const tb=new THREE.Mesh(new THREE.BoxGeometry(2.9,2.9,1),M);tb.position.z=.5;tun.add(tb);
- const tw=new THREE.Mesh(new THREE.BoxGeometry(2.95,.8,1),Gl);tw.position.set(0,.4,.5);tun.add(tw);const tf=new THREE.Mesh(new THREE.BoxGeometry(2.6,.06,1),FL);tf.position.set(0,-1.38,.5);tun.add(tf);const tl=new THREE.Mesh(new THREE.BoxGeometry(.5,.03,.6),LT);tl.position.set(0,1.38,.5);tun.add(tl);
+ // túnel con ventanas a los costados: paredes con agujeros (textura con transparencia) + vidrio
+ const tun=new THREE.Group();grp.add(tun);if(!JWWIN)JWWIN=jwWinTex();const wt=JWWIN.clone();wt.needsUpdate=true;wt.wrapS=THREE.RepeatWrapping;
+ const WM=new THREE.MeshPhongMaterial({color:0xa4abb3,shininess:30,map:wt,alphaTest:.5,side:THREE.DoubleSide});
+ for(const sx of[-1.45,1.45]){const w=new THREE.Mesh(new THREE.BoxGeometry(.06,2.9,1),WM);w.position.set(sx,0,.5);tun.add(w);const gp=new THREE.Mesh(new THREE.BoxGeometry(.02,1.2,1),JWGL);gp.position.set(sx*.985,.33,.5);gp.renderOrder=2;tun.add(gp)}
+ for(const y of[-1.42,1.42]){const sl=new THREE.Mesh(new THREE.BoxGeometry(2.96,.12,1),M);sl.position.set(0,y,.5);tun.add(sl)}const tf=new THREE.Mesh(new THREE.BoxGeometry(2.6,.06,1),FL);tf.position.set(0,-1.38,.5);tun.add(tf);const tl=new THREE.Mesh(new THREE.BoxGeometry(.5,.03,.6),LT);tl.position.set(0,1.38,.5);tun.add(tl);
  const cab=new THREE.Group();grp.add(cab);const cb=new THREE.Mesh(new THREE.BoxGeometry(3.4,3,3.2),M);cab.add(cb);const cf=new THREE.Mesh(new THREE.BoxGeometry(3.1,.06,3),FL);cf.position.y=-1.4;cab.add(cf);
  const bel=new THREE.Mesh(new THREE.BoxGeometry(2.6,2.8,.8),D);bel.position.z=1.9;cab.add(bel);
  const leg=new THREE.Group();grp.add(leg);const col=new THREE.Mesh(new THREE.CylinderGeometry(.25,.25,1,8),D);leg.add(col);
@@ -985,7 +1030,7 @@ function makeJetway(grp,a,o={}){const RX=o.rx||324,RZ=a-(o.back||14),RSX=o.restX
  const j={a,grp,ext:0,tgt:0,tun,cab,leg,RX,RZ,update(dt){if(this.leader)this.tgt=this.leader.tgt&&this.dock?1:0;if(this.fixed)this.tgt=0;this.ext+=clamp(this.tgt-this.ext,-dt/12,dt/12);const e=smooth(this.ext);
   const dk=this.dock||{x:313.4,z:a-3.6,y:2.67+1.5},cx=lerp(RSX,dk.x,e),cz=lerp(RSZ,dk.z,e),cy=lerp(4.17+Y0,dk.y,e);cab.position.set(cx,cy,cz);
   const rx=RX,rz=RZ,dx=cx-rx,dz=cz-rz,L=Math.hypot(dx,dz)-1.4;tun.position.set(rx,cy,rz);tun.rotation.y=Math.atan2(dx,dz);tun.scale.z=L;
-  leg.position.set(rx+dx*.8,0,rz+dz*.8);leg.children[0].scale.y=cy-1.5;leg.children[0].position.y=(cy-1.5)/2;leg.children[1].position.y=.25}};
+  wt.repeat.x=Math.max(1,L/1.6);leg.position.set(rx+dx*.8,0,rz+dz*.8);leg.children[0].scale.y=cy-1.5;leg.children[0].position.y=(cy-1.5)/2;leg.children[1].position.y=.25}};
  j.update(0);jetways.push(j);return j}
 
 /* vehículos de servicio en la puerta (coordenadas del avión: x derecha, z hacia atrás) */
@@ -1723,16 +1768,22 @@ function stepGround(dt,F,V,pin,rud){
  const vh=Math.hypot(P.vel.x,P.vel.z),fH=tv2.set(Math.sin(P.gHdg),0,-Math.cos(P.gHdg));let s=P.vel.dot(fH);
  if(P.push){pushStep(dt);return}
  if(AP.flare&&AP.ap1){const il=ils(P.gHdg);if(il)rud=clamp(-il.loc*.6,-1,1)}
- const steer=clamp(.65-vh*.012,.06,.65);P.gHdg+=s*Math.tan(rud*steer)/(12.6*TK*1.15)*dt;if(vh>15&&P.beta)P.gHdg+=clamp(P.beta,-.4,.4)*.09*dt*clamp((vh-15)/30,0,1);
+ const slk=slipAt(P.pos.x,P.pos.z),steer=clamp(.65-vh*.012,.06,.65)*(slk<1?lerp(.45,1,clamp((12-vh)/12,0,1)):1);P.gHdg+=s*Math.tan(rud*steer)/(12.6*TK*1.15)*dt;if(vh>15&&P.beta)P.gHdg+=clamp(P.beta,-.4,.4)*.09*dt*clamp((vh-15)/30,0,1);
  const auth=clamp((V-45)/20,0,1);if(pin>.04)P.gPitch+=pin*.1*auth*dt;else if(pin<-.04||V<50)P.gPitch-=(pin<-.04?.08:.03)*dt;
  P.gPitch=clamp(P.gPitch,0,16*D2R);P.tail=P.gPitch>11.5*D2R;P.q.setFromEuler(E.set(P.gPitch,-P.gHdg,0,'YXZ'));
  const Nf=Math.max(0,-F.y),fy=Math.max(0,F.y),ft=F.dot(fH);
  let ab=0;if(P.abrk&&P.gndSp&&vh>5&&P.landed)ab=[0,1.7,3,6][P.abrk];
  if(P.abrk===3&&!P.landed&&vh>36&&P.thr<.05)ab=6;
- const mu=.015+(P.brake?.42:0)+(P.pbrk?.6:0),fr=mu*Nf+ab*MASS;
+ // pista con nieve: los frenos agarran mucho menos y el autofreno no llega a la desaceleración pedida
+ if(slk<1)ab=Math.min(ab,G*.42*slk*1.1);
+ const mu=.015+((P.brake?.42:0)+(P.pbrk?.6:0))*slk,fr=mu*Nf+ab*MASS;
  if(Math.abs(s)<.3&&Math.abs(ft)<=fr)s=0;else s+=(ft-Math.sign(s||ft)*fr)/MASS*dt;
  const bp=((P.brake?.42:0)*Nf+ab*MASS)*Math.abs(s)*dt/1.6e6;for(let i=0;i<4;i++)P.brkT[i]=P.brkT[i]+bp-(P.brkT[i]-20)*dt*.004;
- const vy=P.vel.y+fy/MASS*dt;P.vel.copy(fH).multiplyScalar(s);P.vel.y=vy;P.pos.addScaledVector(P.vel,dt);P.wheelSpd=s;
+ const vy=P.vel.y+fy/MASS*dt;P.vel.copy(fH).multiplyScalar(s);P.vel.y=vy;
+ // deslizamiento lateral sobre nieve: el viento cruzado y los giros bruscos empujan el avión de costado
+ {const rX=-fH.z,rZ=fH.x;if(slk<1&&vh>3){const w=surfWind(P.pos.x,P.pos.z),cw=w.vx*rX+w.vz*rZ;P.lat=(P.lat||0)+(cw*.035*clamp(vh/40,0,1)-P.lat*slk*2.2+(Math.random()-.5)*.6*clamp(vh/50,0,1))*dt;P.lat=clamp(P.lat,-4,4)}else P.lat=(P.lat||0)*Math.max(0,1-dt*6);
+  P.vel.x+=rX*P.lat;P.vel.z+=rZ*P.lat}
+ P.pos.addScaledVector(P.vel,dt);P.wheelSpd=s;
  const g2=gAt(P.pos.x,P.pos.z);if(hAt(P.pos.x,P.pos.z)<.3)return crash('¡Al agua!','El avión salió del terreno y terminó en el mar.');
  if(P.pos.y<=g2+GH){P.pos.y=g2+GH;P.vel.y=Math.max(0,P.vel.y)}
  else if(P.pos.y>g2+GH+.25&&P.vel.y<.3&&P.thr<.5&&V<60){P.pos.y=g2+GH;P.vel.y=0}
@@ -1848,6 +1899,8 @@ function updateTCAS(S){TCAS.list.length=0;let top=0,ra=0;
  if(top===3&&!TCAS.inc&&performance.now()-TCAS.raT>5000&&(ra>0?S.vs<1200:S.vs>-1200)){TCAS.inc=true;say(ra>0?'increase climb, increase climb':'increase descent, increase descent',true)}
  TCAS.alert=top>=2?top:0;TCAS.ra=top===3?ra:0}
 
+// fricción: 1 = asfalto seco; en la Isla Nevada todo está nevado (pista, calles de rodaje y plataforma)
+function slipAt(x,z){if(Math.abs(x-NEV.cx)>NEV.R||Math.abs(z-NEV.cz)>NEV.R)return 1;const r=onRwy(x,z,8);if(r&&r.slip)return r.slip;return nevM(x,z)>.05?.45:1}
 /* ---------- avisos ---------- */
 const CALLS={2500:'twenty five hundred',1000:'one thousand',500:'five hundred',400:'four hundred',300:'three hundred',200:'two hundred',100:'one hundred',50:'fifty',40:'forty',30:'thirty',20:'twenty',10:'ten'};
 function warnTick(S){warns=[];const now=performance.now(),w=(t,c,v)=>{warns.push([t,c]);const du=v?sfxDur(v):0;if(v&&!(P.lastWarn[t]>now-(du?du*1000+300:4500))){P.lastWarn[t]=now;say(v,true)}};
@@ -2011,15 +2064,17 @@ const spell=s=>String(s).split('').map(c=>['cero','uno','dos','tres','cuatro','c
 const CS=()=>'IARA '+(MCDU.flt.replace(/\D/g,'')||'320'),CSsp=()=>'Iara '+spell(MCDU.flt.replace(/\D/g,'')||'320');
 function nearestApt(){let b=null,bd=1e12;for(const r of APTS){const d=Math.hypot(r.cx-P.pos.x,r.cz-P.pos.z);if(d<bd){bd=d;b=r}}return{r:b,d:bd}}
 function atcLog(who,text,col){ATC.log.push({who,text,col,t:performance.now()});if(ATC.log.length>30)ATC.log.shift();renderAtc()}
-function atcSay(r,text,spoken,toPlayer){const n=nearestApt();if(!toPlayer&&(n.r!==r||n.d>40000))return;atcLog('Torre '+r.name,text,toPlayer?'#3ef07a':'#9fb0c2');sayES(spoken||text)}
+// el resort Aurelia no tiene torre propia: lo controla la torre de Bahía Soleada
+const towerOf=r=>r&&r.ctl?aptByCode(r.ctl)||r:r;
+function atcSay(r,text,spoken,toPlayer){const n=nearestApt();if(!toPlayer&&(towerOf(n.r)!==towerOf(r)||n.d>40000))return;atcLog('Torre '+towerOf(r).name,text,toPlayer?'#3ef07a':'#9fb0c2');sayES(spoken||text)}
 function pilotSay(text){atcLog(CS(),text,'#3fd8ff')}
 let ESV=null;function sayES(text){if(muted||!text)return;try{const s=speechSynthesis;if(!ESV){const vs=s.getVoices();ESV=vs.find(v=>v.lang==='es-AR')||vs.find(v=>v.lang==='es-US'||v.lang==='es-MX')||vs.find(v=>v.lang.startsWith('es'))||null}
  const u=new SpeechSynthesisUtterance(text);u.lang=ESV?ESV.lang:'es-AR';if(ESV)u.voice=ESV;u.rate=1.08;u.pitch=.9;s.speak(u)}catch(e){}}
 function rwyBusyForPlayer(r){return FLOWS.some(f=>f.r===r&&(flowOnRwy(f)||flowFinal(f,9000)))}
 function depEndFor(r){if(ROUTE&&ROUTE.dep&&ROUTE.dep.r===r)return ROUTE.dep;return ENDS.find(e=>e.r===r&&e.e===0)}
-function atcRequest(kind){SND.click();const n=nearestApt(),r=n.r,me=CS(),sp=CSsp(),tw=(t,s,clear)=>{atcSay(r,`${me}, ${t}`,`${sp}, ${s||t}`,true)};
+function atcRequest(kind){SND.click();const n=nearestApt();let r=n.r;const me=CS(),sp=CSsp(),tw=(t,s,clear)=>{atcSay(r,`${me}, ${t}`,`${sp}, ${s||t}`,true)};
  if(r.kind==='intl'&&n.d<40000&&(kind!=='taxi'&&kind!=='vacate'||P.onGround)&&intlATC(kind))return;
- if(kind==='push'){pilotSay(`Torre ${r.name}, ${me} en ${P.gate?gateName(P.gate):'plataforma'}, solicito puesta en marcha y pushback.`);
+ if(kind==='push'){pilotSay(`Torre ${towerOf(r).name}, ${me} en ${P.gate?gateName(P.gate):'plataforma'}, solicito puesta en marcha y pushback.`);
   if(!atGate())return tw('no lo tengo en una posición de estacionamiento.');ATC.clr.push=true;const e=depEndFor(r);ATC.end=e;ATC.rwy=r;
   return tw(`puesta en marcha y pushback aprobados. Pista en uso ${e.name}. QNH 1013.`,`puesta en marcha y pushback aprobados, pista en uso ${spell(e.name)}, Q N H uno cero uno tres.`)}
  if(kind==='taxi'){pilotSay(`${me}, listo para rodar.`);if(!P.onGround)return tw('usted está en vuelo.');if(!P.eng.some(e=>e>=1))return tw('notifique con motores en marcha.');
@@ -2027,10 +2082,15 @@ function atcRequest(kind){SND.click();const n=nearestApt(),r=n.r,me=CS(),sp=CSsp
  if(kind==='takeoff'){pilotSay(`${me}, listo para despegar pista ${ATC.end?ATC.end.name:''}.`);if(!P.onGround)return tw('ya está en el aire.');
   const e=ATC.end&&ATC.end.r===r?ATC.end:depEndFor(r);ATC.end=e;ATC.rwy=r;const d=Math.hypot(P.pos.x-e.tx,P.pos.z-e.tz);if(d>650)return tw(`notifique en el punto de espera de la pista ${e.name}.`,`notifique en el punto de espera de la pista ${spell(e.name)}.`);
   if(rwyBusyForPlayer(r)){ATC.pending='takeoff';return tw('mantenga posición, tráfico en final.')}ATC.clr.takeoff=true;return tw(`viento ${WIND[r.code]}, pista ${e.name}, autorizado a despegar.`,`viento ${WIND[r.code]}, pista ${spell(e.name)}, autorizado a despegar.`)}
- if(kind==='land'){pilotSay(`Torre ${r.name}, ${me} en aproximación.`);if(P.onGround)return tw('usted está en tierra.');if(n.d>45000)return tw('no lo tengo en contacto, llame más cerca.');
-  const e=ROUTE&&ROUTE.to===r.code?ROUTE.arr:(ils(SNAP.hdg)||{e:ENDS.find(x=>x.r===r)}).e;ATC.end=e;ATC.rwy=r;
+ if(kind==='land'){pilotSay(`Torre ${towerOf(r).name}, ${me} en aproximación.`);if(P.onGround)return tw('usted está en tierra.');if(n.d>45000)return tw('no lo tengo en contacto, llame más cerca.');
+  // Torre Bahía Soleada: el PC-12 va al resort Aurelia, los jets a Bahía Soleada
+  let toRes=false;if(towerOf(r).code==='SABS'){const want=ACT&&ACT.single?'SAAR':'SABS';if(r.code!==want){r=aptByCode(want);}toRes=r.code==='SAAR'}
+  else if(towerOf(r).code==='SAPG'&&!(ACT&&ACT.single))r=aptByCode('SAPG');// los jets solo pueden ir a Puerto Glaciar
+  const byHdg=()=>ENDS.filter(x=>x.r===r).sort((p,q)=>Math.abs(wrap((p.hdg-SNAP.hdg)*D2R))-Math.abs(wrap((q.hdg-SNAP.hdg)*D2R)))[0];
+  const il=ils(SNAP.hdg),e=ROUTE&&ROUTE.to===r.code?ROUTE.arr:il&&il.e&&il.e.r===r?il.e:byHdg();ATC.end=e;ATC.rwy=r;
+  const extra=r.snow?', pista contaminada con nieve, acción de frenado pobre, precaución':'',extraS=r.snow?', pista con nieve, acción de frenado pobre, precaución':'',dst=toRes?` en Aurelia Resort`:r.ctl?` en ${r.name}`:'';
   if(FLOWS.some(f=>f.r===r&&(flowOnRwy(f)||f.state==='dep'))){ATC.pending='land';if(atcHoldAuto(r,e))return;return tw(`continúe aproximación pista ${e.name}, número dos, tráfico despegando.`,`continúe aproximación pista ${spell(e.name)}, número dos.`)}
-  ATC.clr.land=true;return tw(`pista ${e.name}, viento ${WIND[r.code]}, autorizado a aterrizar.`,`pista ${spell(e.name)}, viento ${WIND[r.code]}, autorizado a aterrizar.`)}
+  ATC.clr.land=true;return tw(`pista ${e.name}${dst}, viento ${WIND[r.code]}${extra}, autorizado a aterrizar.`,`pista ${spell(e.name)}${dst}, viento ${WIND[r.code]}${extraS}, autorizado a aterrizar.`)}
  if(kind==='vacate'){pilotSay(`${me}, pista libre.`);if(!P.onGround)return tw('negativo, está en el aire.');ATC.clr.land=false;ATC.said.vac=true;const g=pickStand(r);
   if(g){CREW.gr=g;const res=taxiPath(r,toLocal(r,P.pos.x,P.pos.z),{type:'gate',gate:g,off:18.8-noseDist()});setPlayerRoute(r,res,'Rodaje a '+gateName(g))}
   return tw(g?`ruede a ${gateName(g)}${g.remote&&r.kind!=='aerodrome'?' (APRON). Le envío escalera y ómnibus':''}. Bienvenidos a ${r.name}.`:`ruede a plataforma. Bienvenidos a ${r.name}.`)}}
@@ -3157,7 +3217,7 @@ function buildSunny(){const S=SUN,grp=new THREE.Group();scene.add(grp);
  aclara el agua donde es poco profunda. Con más viento las olas son más grandes y aparecen crestas blancas. */
 const WAT={u:null,t:0};
 function setupWater(){if(!water)return;const n=GN+1,data=new Uint8Array(n*n*4);
- for(let j=0;j<n;j++)for(let i=0;i<n;i++){const h=HG[j*n+i],d=h>=0?0:clamp(-h/45,0,1),o=(j*n+i)*4;data[o]=d*255;data[o+1]=data[o+2]=0;data[o+3]=255}
+ for(let j=0;j<n;j++)for(let i=0;i<n;i++){const h=HG[j*n+i],d=h>=0?0:clamp(-h/45,0,1),o=(j*n+i)*4,wx=-WS/2+i*CELL,wz=-WS/2+j*CELL,cd=Math.hypot(wx-NEV.cx,wz-NEV.cz),cold=smooth(clamp((26000-cd)/9000,0,1));data[o]=d*255;data[o+1]=cold*255;data[o+2]=0;data[o+3]=255}
  const tex=new THREE.DataTexture(data,n,n,THREE.RGBAFormat);tex.magFilter=THREE.LinearFilter;tex.minFilter=THREE.LinearFilter;tex.needsUpdate=true;
  const u={uT:{value:0},uWave:{value:.35},uWdir:{value:new THREE.Vector2(1,0)},uDepth:{value:tex},uWS:{value:WS}};WAT.u=u;
  const m=water.material;m.transparent=true;m.opacity=1;m.shininess=90;m.specular=new THREE.Color(0x9fbcd8);
@@ -3178,9 +3238,9 @@ vec3 waves(vec2 p,float A){vec3 r=vec3(0.);vec2 d0=normalize(uWdir+vec2(1e-4));
  sl+=(vec2(wNoise(vWP.xz*.08+uT*.25),wNoise(vWP.xz*.08-uT*.21+5.3))-.5)*.35*(.3+uWave)*fadeW;
  normal=normalize((viewMatrix*vec4(normalize(vec3(-sl.x,1.,-sl.y)),0.)).xyz);`)
   .replace('vec4 diffuseColor = vec4( diffuse, opacity );',`
- vec2 duv=(vWP.xz+uWS*.5)/uWS;float dep=(duv.x<0.||duv.y<0.||duv.x>1.||duv.y>1.)?1.:texture2D(uDepth,duv).r;
- float lum=length(diffuse)/.65;vec3 shallow=vec3(.16,.66,.68)*lum,sand=vec3(.55,.62,.52)*lum;
- vec3 col=mix(sand,shallow,smoothstep(.0,.06,dep));col=mix(col,diffuse,smoothstep(.05,.55,dep));
+ vec2 duv=(vWP.xz+uWS*.5)/uWS;bool outW=duv.x<0.||duv.y<0.||duv.x>1.||duv.y>1.;vec4 dtx=outW?vec4(1.,0.,0.,1.):texture2D(uDepth,duv);float dep=dtx.r,cold=dtx.g;
+ float lum=length(diffuse)/.65;vec3 shallow=mix(vec3(.16,.66,.68),vec3(.12,.32,.38),cold)*lum,sand=mix(vec3(.55,.62,.52),vec3(.32,.35,.37),cold)*lum;
+ vec3 col=mix(sand,shallow,smoothstep(.0,.06,dep));col=mix(col,mix(diffuse,vec3(.1,.22,.3)*lum,cold*.75),smoothstep(.05,.55,dep));
  // espuma en la orilla (va y viene) y crestas blancas con viento fuerte
  float camD2=length(vWP-cameraPosition);
  float shore=smoothstep(.035,.0,dep)*(.55+.45*sin(uT*1.3+dep*90.+wNoise(vWP.xz*.03)*6.));
@@ -3241,7 +3301,7 @@ function gfxBuildRocks(){SEED=5150;const R=[];let t=0;while(R.length<3200&&t<200
 function gfxRubberTex(){const c=document.createElement('canvas');c.width=128;c.height=1024;const g=c.getContext('2d');
  for(const tx of[38,90])for(let i=0;i<900;i++){const y=Math.pow(Math.random(),1.6)*1024,w=3+Math.random()*9,al=(1-y/1024)*.22+.03;g.fillStyle=`rgba(12,12,12,${al})`;g.fillRect(tx-14+Math.random()*28-w/2,1024-y-40-Math.random()*90,w,20+Math.random()*120)}
  const t=new THREE.CanvasTexture(c);t.anisotropy=8;return t}
-function gfxBuildRubber(){const tex=gfxRubberTex();for(const e of ENDS){const r=e.r;if(r.kind==='aerodrome'&&r.surface==='grass')continue;const L=r.kind==='aerodrome'?320:900,W=r.wid*.72,st=r.kind==='aerodrome'?80:230;
+function gfxBuildRubber(){const tex=gfxRubberTex();for(const e of ENDS){const r=e.r;if(r.kind==='aerodrome'&&(r.surface==='grass'||r.surface==='snow'))continue;const L=r.kind==='aerodrome'?320:900,W=r.wid*.72,st=r.kind==='aerodrome'?80:230;
   const g=new THREE.PlaneGeometry(W,L);g.rotateX(-Math.PI/2);const m=new THREE.Mesh(g,new THREE.MeshBasicMaterial({map:tex,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-3}));
   const cx=e.tx+e.ax*(st+L/2),cz=e.tz+e.az*(st+L/2);m.position.set(cx,r.elev+.16,cz);m.rotation.y=Math.atan2(-e.ax,-e.az);scene.add(m);GX.rubber.push(m)}}
 
@@ -3337,6 +3397,135 @@ function gfxUI(){const t=$('#t_opc');if(!t||$('#gfxbox'))return;const d=document
  t.appendChild(d);d.addEventListener('change',e=>{const k=e.target.dataset.gfx;if(!k)return;GFX[k]=e.target.checked;gfxSave();gfxApply();SND.click&&SND.click()});
  const setAll=v=>{for(const k in GFX_DEF)GFX[k]=typeof v==='function'?v(k):v;gfxSave();gfxApply();d.querySelectorAll('[data-gfx]').forEach(c=>c.checked=GFX[c.dataset.gfx])};
  $('#gfxall').onclick=()=>setAll(true);$('#gfxlow').onclick=()=>setAll(k=>k==='smoke'||k==='sparks'||k==='rubber')}
+
+</script>
+<script>
+'use strict';
+/* ===== Isla Nevada: río del valle, icebergs, nieve en la pista y los techos, nevada y el trineo de Papá Noel ===== */
+const SNOW={pts:null,k:0,fogB:null,sleigh:null,st:'off',t:0,r:null};
+
+function buildSnowIsland(){const r=aptByCode('SAPG');SNOW.r=r;
+ snowRiver();snowBergs();if(r&&r.grp)snowAirport(r);snowFlakes();snowSleighBuild();
+ // la niebla base la fija la hora del día; acá la guardamos para sumarle la nevada
+ const st0=setTime;setTime=function(h){st0(h);SNOW.fogB=scene.fog.density;SNOW.fogC=scene.fog.color.clone()};SNOW.fogB=scene.fog.density;SNOW.fogC=scene.fog.color.clone()}
+
+/* --- río: cinta de agua que baja por el valle hasta el fiordo --- */
+function snowRiver(){const pos=[],idx=[],uv=[];let n=0;const W=38;
+ for(let s=10400;s>=-2600;s-=40){const c=nevRiverC(s),c2=nevRiverC(s-40),[x,z]=nevXZ(s,c),[x2,z2]=nevXZ(s-40,c2);let dx=x2-x,dz=z2-z;const l=Math.hypot(dx,dz)||1;dx/=l;dz/=l;
+  const lx=-dz*W/2,lz=dx*W/2;const y=s<-2250?0.3:Math.max(hAt(x,z),hAt(x+lx,z+lz),hAt(x-lx,z-lz),.3)+.45;
+  pos.push(x+lx,y,z+lz,x-lx,y,z-lz);uv.push(0,n*.1,1,n*.1);if(n)idx.push(2*n-2,2*n-1,2*n,2*n-1,2*n+1,2*n);n++}
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setIndex(idx);g.computeVertexNormals();
+ const c=document.createElement('canvas');c.width=64;c.height=256;const x=c.getContext('2d');x.fillStyle='#2f5f74';x.fillRect(0,0,64,256);
+ for(let i=0;i<500;i++){x.fillStyle=`rgba(${Math.random()<.5?200:90},${Math.random()<.5?225:140},255,${Math.random()*.25})`;x.fillRect(8+Math.random()*48,Math.random()*256,2+Math.random()*8,2)}
+ x.fillStyle='rgba(235,242,248,.9)';for(let y=0;y<256;y+=2){x.fillRect(0,y,4+Math.random()*5,2);x.fillRect(60-Math.random()*5,y,6,2)}// hielo en las orillas
+ const t=new THREE.CanvasTexture(c);t.wrapT=THREE.RepeatWrapping;SNOW.rtex=t;
+ const m=new THREE.Mesh(g,new THREE.MeshPhongMaterial({map:t,shininess:90,specular:0x99aabb,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-4}));scene.add(m);SNOW.river=m}
+
+/* --- icebergs alrededor de la isla y algunos trozos en el fiordo --- */
+function snowBergs(){SEED=777;const geos=[];for(let v=0;v<3;v++){const g=new THREE.IcosahedronGeometry(1,1),p=g.attributes.position;
+  for(let i=0;i<p.count;i++){let x=p.getX(i),y=p.getY(i),z=p.getZ(i);const k=.75+.5*vn(x*2.3+v*7,z*2.3+y*1.7);x*=k*(1+v*.25);z*=k*(1-v*.12);y=y*k;if(y>.55-v*.15)y=.55-v*.15+(y-.55+v*.15)*.15;p.setXYZ(i,x,y,z)}
+  g.computeVertexNormals();geos.push(g)}
+ const mat=new THREE.MeshPhongMaterial({color:0xeaf4fa,emissive:0x1b2a36,shininess:70,specular:0x8fb6cc,flatShading:true}),L=[[],[],[]];
+ let t=0;while(L[0].length+L[1].length+L[2].length<95&&t<20000){t++;const fj=rnd()<.12;let x,z;
+  if(fj){const s=-3000-rnd()*10000,[a,b]=nevXZ(s,nevFjordC(s)+(rnd()-.5)*nevFjordW(s)*.6);x=a;z=b}else{const a=rnd()*6.283,d=14000+rnd()*11000;x=NEV.cx+Math.cos(a)*d;z=NEV.cz+Math.sin(a)*d}
+  const h=hAt(x,z);if(h>-22)continue;
+  // no tapar la aproximación de la pista 03
+  const s=nevS(x,z),c=nevC(x,z);if(s<0&&Math.abs(c)<500)continue;
+  const sz=fj?7+rnd()*16:22+rnd()*rnd()*110;L[Math.floor(rnd()*3)].push([x,z,sz,rnd()*6.28,fj])}
+ const M4=new THREE.Matrix4(),q=new THREE.Quaternion(),up=new V3(0,1,0),sc=new V3(),p=new V3();
+ L.forEach((list,v)=>{if(!list.length)return;const im=new THREE.InstancedMesh(geos[v],mat,list.length);list.forEach((b,i)=>{const hh=b[2]*(.6+((i*37)%10)/18);q.setFromAxisAngle(up,b[3]);M4.compose(p.set(b[0],-hh*.18,b[1]),q,sc.set(b[2],hh,b[2]*(.7+((i*13)%7)/10)));im.setMatrixAt(i,M4)});scene.add(im)})}
+
+/* --- aeropuerto: nieve suelta sobre la pista y las calles, bancos de nieve a los costados y techos blancos --- */
+function snowPatchTex(w,h,dens){const c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d');
+ for(let i=0;i<dens;i++){const x=Math.random()<.55?(Math.random()<.5?Math.random()*w*.22:w-Math.random()*w*.22):Math.random()*w,y=Math.random()*h,rr=2+Math.random()*9;
+  const gr=g.createRadialGradient(x,y,0,x,y,rr*2.2);gr.addColorStop(0,`rgba(246,249,252,${.5+Math.random()*.4})`);gr.addColorStop(1,'rgba(246,249,252,0)');g.fillStyle=gr;g.beginPath();g.ellipse(x,y,rr*1.6,rr*4,0,0,7);g.fill()}
+ // ventisqueros que cruzan en diagonal
+ for(let i=0;i<h/90;i++){const y=Math.random()*h;g.strokeStyle=`rgba(246,249,252,${.25+Math.random()*.3})`;g.lineWidth=3+Math.random()*6;g.beginPath();g.moveTo(0,y);g.bezierCurveTo(w*.3,y+20,w*.6,y-25,w,y+10);g.stroke()}
+ const t=new THREE.CanvasTexture(c);t.anisotropy=8;return t}
+function snowAirport(r){const grp=r.grp,W=new THREE.MeshLambertMaterial({color:0xf3f6f9});
+ const ov=(w,l,x,z,tex,y)=>{const g=new THREE.PlaneGeometry(w,l);g.rotateX(-Math.PI/2);const m=new THREE.Mesh(g,new THREE.MeshLambertMaterial({map:tex,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2}));m.position.set(x,y,z);grp.add(m);return m};
+ ov(r.wid,r.len,0,0,snowPatchTex(128,2048,1700),.17);ov(23,r.len-60,150,0,snowPatchTex(64,1024,700),.13);
+ if(r.apron){const[a,b]=r.apron;ov(165,b-a,247.5,(a+b)/2,snowPatchTex(256,512,900),.14)}
+ // bancos de nieve (con cortes en las calles de rodaje del lado derecho)
+ const L2=r.len/2,cuts=[-L2+60,L2-60,-420,420].sort((a,b)=>a-b),bank=(x,z0,z1)=>{if(z1-z0<4)return;const m=new THREE.Mesh(new THREE.BoxGeometry(3.4,.9,z1-z0),W);m.position.set(x,.3,(z0+z1)/2);m.scale.y=1;grp.add(m)};
+ bank(-(r.wid/2+10),-L2,L2);let z=-L2;for(const c of cuts){bank(r.wid/2+10,z,c-16);z=c+16}bank(r.wid/2+10,z,L2);
+ // techos con nieve (terminal, hangares, torre)
+ if(r.apron){const[gz0,gz1]=r.apron,slab=(w,l,x,zz,y)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(w,.45,l),W);m.position.set(x,y,zz);grp.add(m)};
+  slab(44.4,gz1-gz0+14.4,345,(gz0+gz1)/2,17.7);slab(55.4,60.4,330,gz0-270,20.2);slab(55.4,60.4,330,gz1+280,20.2);slab(40.4,30.4,390,gz0-230,23.2);slab(15.4,15.4,300,gz1+160,41.2)}}
+
+/* --- nevada: copos alrededor de la cámara cuando está sobre la isla --- */
+function snowFlakes(){const N=window.MOBILE?2500:9000,B=SNOW.B=[360,240,360],pos=new Float32Array(N*3);
+ for(let i=0;i<N;i++){pos[i*3]=(Math.random()-.5)*B[0];pos[i*3+1]=(Math.random()-.5)*B[1];pos[i*3+2]=(Math.random()-.5)*B[2]}
+ const c=document.createElement('canvas');c.width=c.height=32;const g=c.getContext('2d'),gr=g.createRadialGradient(16,16,0,16,16,16);gr.addColorStop(0,'rgba(255,255,255,1)');gr.addColorStop(.5,'rgba(255,255,255,.7)');gr.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=gr;g.fillRect(0,0,32,32);
+ const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.BufferAttribute(pos,3));
+ const m=new THREE.Points(geo,new THREE.PointsMaterial({size:.42,map:new THREE.CanvasTexture(c),transparent:true,depthWrite:false,opacity:0,color:0xffffff}));m.frustumCulled=false;m.visible=false;scene.add(m);SNOW.pts=m;SNOW.off=new Float32Array(N*3);SNOW.N=N;
+ for(let i=0;i<N*3;i++)SNOW.off[i]=pos[i]}
+function snowTick(dt){const cp=camera.position,d=Math.hypot(cp.x-NEV.cx,cp.z-NEV.cz),k=smooth(clamp((25000-d)/7000,0,1))*smooth(clamp((3400-cp.y)/1200,0,1));SNOW.k=k;
+ if(SNOW.rtex)SNOW.rtex.offset.y-=dt*.08;
+ const m=SNOW.pts;if(m){m.visible=k>.01;if(m.visible){const B=SNOW.B,o=SNOW.off,a=m.geometry.attributes.position,p=a.array,w=surfWind(cp.x,cp.z),t=performance.now()/1000;
+   for(let i=0;i<SNOW.N;i++){const j=i*3;o[j]+=(w.vx*.6+Math.sin(t*.7+i)*.4)*dt;o[j+1]-=(1.1+(i%7)*.12)*dt;o[j+2]+=(w.vz*.6+Math.cos(t*.6+i*1.3)*.4)*dt;
+    // envolver en la caja que sigue a la cámara
+    let x=o[j]-cp.x,y=o[j+1]-cp.y,z=o[j+2]-cp.z;x-=Math.round(x/B[0])*B[0];y-=Math.round(y/B[1])*B[1];z-=Math.round(z/B[2])*B[2];o[j]=cp.x+x;o[j+1]=cp.y+y;o[j+2]=cp.z+z;p[j]=o[j];p[j+1]=o[j+1];p[j+2]=o[j+2]}
+   a.needsUpdate=true;m.material.opacity=k*(TOD==='night'?.55:.9)}}
+ // más niebla y cielo blanquecino mientras nieva
+ if(SNOW.fogB!==null){scene.fog.density=SNOW.fogB*(1+k*5);if(SNOW.fogC){const c=SNOW.fogC.clone();if(TOD!=='night')c.lerp(new THREE.Color(0xd5dbe2),k*.7);scene.fog.color.copy(c);scene.background.copy(c)}}
+ sleighTick(dt)}
+
+/* ===== easter egg: a medianoche llega el trineo de Papá Noel a Puerto Glaciar y estaciona en el APRON ===== */
+function snowSleighBuild(){const g=new THREE.Group(),PH=(c,o={})=>new THREE.MeshPhongMaterial(Object.assign({color:c,shininess:40},o));
+ const RED=PH(0xb5121b,{shininess:70}),GOLD=PH(0xd8a520,{shininess:110,specular:0xffe39a}),WH=PH(0xf4f4f0),BR=PH(0x6b4423),DK=PH(0x3b2414),SK=PH(0xf1c7a5),BK=PH(0x141414);
+ const add=(geo,mat,x,y,z,par=g)=>{const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);par.add(m);return m};
+ // trineo (mira hacia -z)
+ const sl=new THREE.Group();g.add(sl);
+ add(new THREE.BoxGeometry(1.5,.7,2.6),RED,0,.95,.2,sl);add(new THREE.BoxGeometry(1.5,1.1,.35),RED,0,1.5,1.35,sl);
+ const sc=add(new THREE.TorusGeometry(.5,.16,8,16,Math.PI),RED,0,1.15,-1.1,sl);sc.rotation.y=Math.PI/2;
+ for(const x of[-.78,.78]){add(new THREE.BoxGeometry(.08,.1,2.7),GOLD,x,1.32,.2,sl);
+  const cur=new THREE.CatmullRomCurve3([new V3(x,.25,1.5),new V3(x,.15,0),new V3(x,.2,-1.4),new V3(x,.65,-1.9),new V3(x,.95,-1.6)]);add(new THREE.TubeGeometry(cur,24,.05,6),GOLD,0,0,0,sl);
+  for(const z of[-.8,.9])add(new THREE.CylinderGeometry(.04,.04,.7,6),GOLD,x,.55,z,sl)}
+ // farolitos
+ for(const x of[-.85,.85])add(new THREE.SphereGeometry(.13,10,8),new THREE.MeshBasicMaterial({color:0xffd27a}),x,1.55,-.95,sl);
+ // bolsa de regalos y regalos
+ const sack=add(new THREE.SphereGeometry(.75,14,10),BR,0,1.75,.85,sl);sack.scale.set(1,1.2,.9);
+ [[0x2c7a3c,-.4,2.1,.5],[0x1e57b5,.35,2.25,.6],[0xe0b21a,.05,2.45,.9]].forEach(([c,x,y,z])=>{const b=add(new THREE.BoxGeometry(.38,.38,.38),PH(c),x,y,z,sl);b.rotation.set(.3,x*2,.2);add(new THREE.BoxGeometry(.4,.06,.06),GOLD,0,0,0,b)});
+ // Papá Noel
+ const sa=new THREE.Group();sa.position.set(0,1.2,-.2);sl.add(sa);
+ add(new THREE.SphereGeometry(.48,14,12),RED,0,.45,0,sa).scale.set(1,1.05,.95);add(new THREE.CylinderGeometry(.47,.47,.12,16),BK,0,.38,0,sa);add(new THREE.BoxGeometry(.18,.12,.06),GOLD,0,.38,-.47,sa);
+ add(new THREE.SphereGeometry(.24,12,10),SK,0,1.05,0,sa);const bd=add(new THREE.SphereGeometry(.24,12,10,0,Math.PI*2,Math.PI*.45,Math.PI*.55),WH,0,1.0,-.06,sa);bd.scale.set(1.05,1.25,1);
+ add(new THREE.TorusGeometry(.22,.06,8,16),WH,0,1.22,0,sa).rotation.x=Math.PI/2;const hat=add(new THREE.ConeGeometry(.22,.5,14),RED,0,1.45,.08,sa);hat.rotation.x=.45;add(new THREE.SphereGeometry(.08,8,6),WH,0,1.62,.28,sa);
+ for(const x of[-.42,.42]){const a=add(new THREE.CylinderGeometry(.1,.09,.55,8),RED,x,.55,-.2,sa);a.rotation.x=-1.1;add(new THREE.SphereGeometry(.08,8,6),BK,x,.45,-.45,sa)}
+ // renos: 4 parejas por delante, con riendas
+ const deer=[],legs=[];for(let k=0;k<4;k++)for(const x of[-.75,.75]){const d=new THREE.Group();d.position.set(x,0,-3.6-k*2.3);g.add(d);
+  add(new THREE.SphereGeometry(.42,12,10),BR,0,1.15,0,d).scale.set(.8,.85,1.65);add(new THREE.SphereGeometry(.3,10,8),PH(0xe8dcc8),0,1.0,.05,d).scale.set(.7,.6,1.3);
+  const nk=add(new THREE.CylinderGeometry(.13,.17,.7,8),BR,0,1.55,-.55,d);nk.rotation.x=-.6;const hd=add(new THREE.SphereGeometry(.2,10,8),BR,0,1.88,-.78,d);hd.scale.set(.85,.85,1.3);add(new THREE.SphereGeometry(.07,8,6),BK,0,1.84,-1.02,d);
+  for(const s of[-1,1]){const an=add(new THREE.CylinderGeometry(.025,.035,.5,5),DK,s*.12,2.2,-.72,d);an.rotation.z=-s*.4;const b1=add(new THREE.CylinderGeometry(.02,.025,.28,5),DK,s*.24,2.38,-.62,d);b1.rotation.set(-.5,0,-s*1.1);add(new THREE.SphereGeometry(.05,6,5),DK,s*.1,1.96,-.6,d).scale.set(1,1.4,.6)}
+  add(new THREE.SphereGeometry(.09,8,6),WH,0,1.25,.68,d);add(new THREE.TorusGeometry(.2,.04,6,12),RED,0,1.45,-.38,d).rotation.y=Math.PI/2;
+  for(const[lx,lz]of[[-.2,-.5],[.2,-.5],[-.2,.5],[.2,.5]]){const lg=new THREE.Group();lg.position.set(lx,.95,lz);d.add(lg);add(new THREE.CylinderGeometry(.05,.04,.9,6),BR,0,-.45,0,lg);add(new THREE.CylinderGeometry(.055,.055,.08,6),BK,0,-.9,0,lg);legs.push([lg,k*.7+(lz>0?Math.PI:0)+(lx>0?.4:0)])}
+  deer.push(d)}
+ const rp=[];for(const x of[-.75,.75]){rp.push(new V3(x*.5,1.9,-.6),new V3(x,1.4,-3.6-3*2.3))}const reins=new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(rp),new THREE.LineBasicMaterial({color:0x8a1b1b}));g.add(reins);
+ g.visible=false;scene.add(g);SNOW.sleigh={g,legs,park:null}}
+// recorrido en coordenadas del aeropuerto (x lateral +derecha, y altura sobre la pista, z a lo largo; -z = rumbo 030)
+function sleighPath(r,inbound){const W=(lx,y,lz)=>{const[x,z]=aptW(r,lx,lz);return new V3(x,r.elev+y,z)};const P=SNOW.sleigh.parkL;
+ const pts=inbound?[W(-900,650,12000),W(-300,380,6000),W(0,120,2500),W(0,30,600),W(0,22,-900),W(250,90,-2200),W(950,150,-1500),W(1100,110,0),W(700,45,P[1]+500),W(P[0]+25,6,P[1]+90),W(P[0],1,P[1]+18),W(P[0],0,P[1])]
+  :[W(P[0],0,P[1]),W(P[0]-10,4,P[1]-90),W(P[0]-60,35,P[1]-400),W(60,160,-1600),W(0,500,-6000),W(-500,1100,-13000)];
+ return new THREE.CatmullRomCurve3(pts,false,'centripetal')}
+function sleighPlace(pos,dir,bank){const g=SNOW.sleigh.g;g.position.copy(pos);const t=pos.clone().add(dir);g.lookAt(t);g.rotateY(Math.PI);g.rotateZ(bank||0)}
+function sleighTick(dt){const S=SNOW.sleigh,r=SNOW.r;if(!S||!r)return;
+ if(!S.parkL){const[a,b]=r.apron||[-170,240];S.parkL=[226,b+300]}
+ const h=TIME.h,mid=h>=23.95||h<1;// de las 23:57 a la 01:00
+ if(SNOW.st==='off'){if(h>=23.95&&h<23.999){SNOW.st='in';SNOW.t=0;SNOW.curve=sleighPath(r,true);const n=nearestApt();if(n.r===r&&n.d<40000)toast('🎅 ¡Jo, jo, jo! Algo viene volando hacia Puerto Glaciar…',4500)}
+  else if(h>=0&&h<1){SNOW.st='park'}}
+ if(SNOW.st==='park'&&!mid){SNOW.st='out';SNOW.t=0;SNOW.curve=sleighPath(r,false)}
+ S.g.visible=SNOW.st!=='off';if(!S.g.visible)return;
+ const far=camera.position.distanceTo(S.g.position)>25000;let fly=false;
+ if(SNOW.st==='in'||SNOW.st==='out'){const D=SNOW.st==='in'?80:32;SNOW.t+=dt;const u=clamp(SNOW.t/D,0,1),uu=SNOW.st==='in'?1-Math.pow(1-u,1.6):u*u*(1.4-.4*u),c=SNOW.curve,p=c.getPointAt(Math.min(uu,.999)),q=c.getPointAt(Math.min(uu+.002,1));
+  const dir=q.clone().sub(p);const t2=c.getTangentAt(Math.min(uu+.01,1)),t1=c.getTangentAt(uu),bank=clamp(-(t1.x*t2.z-t1.z*t2.x)*40,-.5,.5);
+  sleighPlace(p,dir.lengthSq()>1e-6?dir:t1,bank);fly=p.y-gAt(p.x,p.z)>2;
+  // estela de chispitas doradas
+  if(fly&&!far&&typeof fxEmit==='function'&&Math.random()<.8)fxEmit(p.x,p.y+.8,p.z,(Math.random()-.5)*1.5,(Math.random()-.5)*1.5,(Math.random()-.5)*1.5,1.2+Math.random(),.6,.1,1,.85,.4,1,-.2,.6);
+  if(u>=1){if(SNOW.st==='in')SNOW.st='park';else{SNOW.st='off';S.g.visible=false}}}
+ if(SNOW.st==='park'){const[x,z]=aptW(r,S.parkL[0],S.parkL[1]);const[x2,z2]=aptW(r,S.parkL[0],S.parkL[1]-10);sleighPlace(new V3(x,r.elev+.05,z),new V3(x2-x,0,z2-z),0)}
+ // patas de los renos: galope en el aire, quietas en tierra
+ if(!far){const t=performance.now()/1000;for(const[lg,ph]of S.legs)lg.rotation.x=fly?Math.sin(t*9+ph)*.75:Math.sin(t*1.3+ph)*.04}}
 
 </script>
 <script>
@@ -3693,7 +3882,7 @@ function frame(now){requestAnimationFrame(frame);const dt=Math.min(.05,(now-last
   if(P.gate&&!P.push&&Math.hypot(P.pos.x-P.gate.x,P.pos.z-P.gate.z)>40)P.gate=null;
   plane.position.copy(P.pos);plane.quaternion.copy(P.q);
   E.setFromQuaternion(P.q,'YXZ');
-  powerLights();flexTick(dt);waterTick(dt);gfxTick(dt);animA320(plane,{flap:P.flap,gear:P.gear,gearT:P.gearT,spoil:P.spoil,ail:clamp(P.pr/.27,-1,1)*(P.onGround?0:1)+(P.onGround?inp.rin:0),elev:P.onGround?inp.pin:clamp(P.qr/.11,-1,1),rud:inp.rud,wheelSpd:P.onGround?P.wheelSpd:0,tilt:P.onGround?0:1,n1:P.n1||0,rev:P.rev&&P.onGround?1:0,doors:P.doors,lights:P.powered?LIGHTS:NOLIGHTS,night:TOD!=='day'},dt,t);
+  powerLights();flexTick(dt);waterTick(dt);gfxTick(dt);snowTick(dt);animA320(plane,{flap:P.flap,gear:P.gear,gearT:P.gearT,spoil:P.spoil,ail:clamp(P.pr/.27,-1,1)*(P.onGround?0:1)+(P.onGround?inp.rin:0),elev:P.onGround?inp.pin:clamp(P.qr/.11,-1,1),rud:inp.rud,wheelSpd:P.onGround?P.wheelSpd:0,tilt:P.onGround?0:1,n1:P.n1||0,rev:P.rev&&P.onGround?1:0,doors:P.doors,lights:P.powered?LIGHTS:NOLIGHTS,night:TOD!=='day'},dt,t);
   const gy=gAt(P.pos.x,P.pos.z),agl=P.pos.y-GH-gy;
   updPapi();updCam(dt,S);updateCockpit(S,dt);SND.update(S);if(frameN%10===0){updFCU();syncPanel()}
   if(!$('#mcdu').hidden&&(MCDU.dirty||frameN%10===0)){const mg=$('#mcs').getContext('2d');drawMCDUScreen(mg,0,0,480,300);MCDU.dirty=true}
@@ -3704,7 +3893,7 @@ function frame(now){requestAnimationFrame(frame);const dt=Math.min(.05,(now-last
 function resize(){renderer.setSize(innerWidth,innerHeight,false);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix()}
 addEventListener('resize',()=>{resize();if(!$('#map').hidden)drawRouteMap()});
 
-function boot(){buildHeights();buildNavDB();initWorld();buildSunny();setupWater();gfxInit();
+function boot(){buildHeights();buildNavDB();initWorld();buildSunny();setupWater();buildSnowIsland();gfxInit();
  useType('a320');VEH=makeVehicles();for(const k in VEH)scene.add(VEH[k]);
  resetState();makeTraffic();makeFlows();makeAIPort();aipReset();initPax();
  const gt=GATES.find(g=>g.r===RWY[0]&&g.i===1);P.gate=gt;P.pos.set(gt.x,gt.r.elev+GH,gt.z);P.q.setFromEuler(E.set(0,-gt.hdg*D2R,0,'YXZ'));plane.position.copy(P.pos);plane.quaternion.copy(P.q);
