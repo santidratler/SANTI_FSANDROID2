@@ -1,6 +1,6 @@
 {
-  "name": "Simulador de Vuelo",
-  "short_name": "Simulador",
+  "name": "SANTI FS26",
+  "short_name": "SANTI FS26",
   "start_url": "./indexand.html",
   "scope": "./",
   "display": "fullscreen",
