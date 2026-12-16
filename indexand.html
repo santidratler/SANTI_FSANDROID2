@@ -535,7 +535,7 @@ const TRI=!!T.tri,FY0=TRI?4.05:1.3,FY1=TRI?9.7:7.4;
   if(hi){const bd=new THREE.Group();bd.position.set(s*.4,-1.93,1.3);ext.add(bd);const pl=new THREE.Mesh(new THREE.BoxGeometry(1.6,.05,1.9),M.white);pl.position.x=s*.8;bd.add(pl);bd.userData.s=s;P.bayDoors.push(bd)}}
  if(T.centerGear){const cg=new THREE.Group();cg.position.set(0,-1.45,2.6);ext.add(cg);P.cg=cg;cyl(.13,1.3,M.metal,cg).position.y=-.65;wheel(.5,.34,-.3,-1.6,0,cg);wheel(.5,.34,.3,-1.6,0,cg)}
  const ng=new THREE.Group();ng.position.set(0,-1.55,Z(-13.2));ext.add(ng);P.ng=ng;
- cyl(.13,1.25,M.metal,ng).position.y=-.62;cyl(.09,.6,M.metal,ng).position.y=-1.35;wheel(.37,.26,-.22,-1.7,0,ng);wheel(.37,.26,.22,-1.7,0,ng);
+ cyl(.13,1.25,M.metal,ng).position.y=-.62;const nst=new THREE.Group();ng.add(nst);P.ngSt=nst;cyl(.09,.6,M.metal,nst).position.y=-1.35;wheel(.37,.26,-.22,-1.7,0,nst);wheel(.37,.26,.22,-1.7,0,nst);
  const tl=lightSprite(0xfff3d6,1.6);tl.position.set(0,-.9,-.25);ng.add(tl);P.lights.taxi=tl;
  if(hi)for(const s of[1,-1]){const bd=new THREE.Group();bd.position.set(s*.45,-1.88,Z(-13.2));ext.add(bd);const pl=new THREE.Mesh(new THREE.BoxGeometry(.5,.04,2.1),M.white);pl.position.x=-s*.25;bd.add(pl);bd.userData.s=-s;P.bayDoors.push(bd)}
  /* --- puertas que se abren --- */
@@ -563,7 +563,7 @@ function animA320(root,A,dt,t){
  for(const m of P.spoil){const s=Math.sign(m.userData.piv.x),a=Math.max(A.spoil,s>0?A.ail*.6:-A.ail*.6,0);m.visible=a>.02;m.quaternion.setFromAxisAngle(m.userData.axis,-s*a*45*D2R)}
  for(const m of P.elev){const s=Math.sign(m.userData.piv.x);m.quaternion.setFromAxisAngle(m.userData.axis,s*-A.elev*18*D2R)}
  if(P.rud)P.rud.quaternion.setFromAxisAngle(P.rud.userData.axis,A.rud*22*D2R);
- const g=A.gear,gv=g>.12;P.mg.forEach((pv,i)=>{const s=i?-1:1;pv.rotation.z=-s*(1-g)*Math.PI/2*1.02;pv.visible=gv});if(P.ng){P.ng.rotation.x=(1-g)*Math.PI/2;P.ng.visible=gv}if(P.propDisc)P.propDisc.visible=A.n1>.33;if(P.cg){P.cg.rotation.x=-(1-g)*Math.PI/2;P.cg.visible=gv}
+ const g=A.gear,gv=g>.12;P.mg.forEach((pv,i)=>{const s=i?-1:1;pv.rotation.z=-s*(1-g)*Math.PI/2*1.02;pv.visible=gv});if(P.ng){P.ng.rotation.x=(1-g)*Math.PI/2;P.ng.visible=gv}if(P.ngSt)P.ngSt.rotation.y+=(-(A.steer||0)-P.ngSt.rotation.y)*Math.min(1,dt*10);// la rueda de nariz gira hacia donde doblásif(P.propDisc)P.propDisc.visible=A.n1>.33;if(P.cg){P.cg.rotation.x=-(1-g)*Math.PI/2;P.cg.visible=gv}
  const tr=g>.02&&g<.98||A.gearT!==undefined&&Math.abs(A.gearT-g)>.01;P.bayDoors.forEach(d=>{d.rotation.z=-d.userData.s*(tr?1.4:0)});
  P.wheels.forEach(w=>{w.rotation.x-=A.wheelSpd*dt/.5});P.bogies.forEach(b=>{b.rotation.x+=((A.tilt||0)*.42-b.rotation.x)*Math.min(1,dt*3)});
  // cada motor gira según su propio N1: izquierdo = motor 1, derecho = el último, el de cola del MD-11 = motor 2
@@ -677,7 +677,7 @@ function buildPC12(livKey='iara',hi=true){
  const disc=new THREE.Mesh(new THREE.CircleGeometry(1.36,40),new THREE.MeshBasicMaterial({color:0x222222,transparent:true,opacity:.16,depthWrite:false,side:THREE.DoubleSide}));disc.position.z=.02;disc.visible=false;prop.add(disc);P.propDisc=disc;
  // tren de nariz (se retrae hacia atrás)
  const ng=new THREE.Group();ng.position.set(0,-.62,-5.0);pg.add(ng);P.ng=ng;const ns=add(new THREE.CylinderGeometry(.05,.05,.55,10),M.metal,ng);ns.position.y=-.28;
- const nw=new THREE.Group();nw.position.y=-.7;ng.add(nw);const nt=new THREE.Mesh(new THREE.CylinderGeometry(.23,.23,.16,16),M.rubber);nt.rotation.z=Math.PI/2;nw.add(nt);P.wheels.push(nw);
+ const nst=new THREE.Group();nst.position.y=-.7;ng.add(nst);P.ngSt=nst;const nw=new THREE.Group();nst.add(nw);const nt=new THREE.Mesh(new THREE.CylinderGeometry(.23,.23,.16,16),M.rubber);nt.rotation.z=Math.PI/2;nw.add(nt);P.wheels.push(nw);
  const tl=lightSprite(0xfff3d6,.7);tl.position.set(0,-.2,-.15);ng.add(tl);P.lights.taxi=tl;
  // puerta de la cabina de mando y puerta escalera (atrás a la izquierda)
  const hole=(z0,z1,y0,y1)=>{const h=new THREE.Mesh(pcDoorGeo(z0,z1,y0,y1,1.004,new V3()),PH(0x20262d,5,{side:THREE.DoubleSide}));pg.add(h);h.visible=false;return h};
@@ -783,7 +783,15 @@ function initWorld(){
  let q=0;for(let j=0;j<N;j++)for(let i=0;i<N;i++){const a=j*(N+1)+i,b=a+1,c=a+N+1,d=c+1;idx[q++]=a;idx[q++]=c;idx[q++]=b;idx[q++]=b;idx[q++]=c;idx[q++]=d}
  const uvs=new Float32Array(V*2);for(let k=0;k<V;k++){uvs[k*2]=pos[k*3]/22;uvs[k*2+1]=pos[k*3+2]/22}
  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(pos,3));g.setAttribute('color',new THREE.BufferAttribute(col,3));g.setAttribute('uv',new THREE.BufferAttribute(uvs,2));g.setIndex(new THREE.BufferAttribute(idx,1));g.computeVertexNormals();
- scene.add(new THREE.Mesh(g,new THREE.MeshPhongMaterial({vertexColors:true,shininess:0,specular:0,map:detailTex()})));
+ const tmat=new THREE.MeshPhongMaterial({vertexColors:true,shininess:0,specular:0,map:detailTex()});
+ if(!window.MOBILE)scene.add(new THREE.Mesh(g,tmat));
+ else{// Android: el terreno en cuadrados (8×8) para dibujar sólo los que están cerca
+  const T=8,S=Math.ceil(N/T);g.computeVertexNormals();const nor=g.attributes.normal.array;
+  for(let tj=0;tj<T;tj++)for(let ti=0;ti<T;ti++){const i0=ti*S,j0=tj*S,i1=Math.min(N,i0+S),j1=Math.min(N,j0+S),w=i1-i0+1,h=j1-j0+1,P=new Float32Array(w*h*3),C=new Float32Array(w*h*3),U=new Float32Array(w*h*2),Nn=new Float32Array(w*h*3),I=[];
+   for(let j=0;j<h;j++)for(let i=0;i<w;i++){const k=(j0+j)*(N+1)+(i0+i),o=j*w+i;for(let c=0;c<3;c++){P[o*3+c]=pos[k*3+c];C[o*3+c]=col[k*3+c];Nn[o*3+c]=nor[k*3+c]}U[o*2]=uvs[k*2];U[o*2+1]=uvs[k*2+1]}
+   for(let j=0;j<h-1;j++)for(let i=0;i<w-1;i++){const a=j*w+i,b=a+1,c=a+w,d=c+1;I.push(a,c,b,b,c,d)}
+   const tg=new THREE.BufferGeometry();tg.setAttribute('position',new THREE.BufferAttribute(P,3));tg.setAttribute('color',new THREE.BufferAttribute(C,3));tg.setAttribute('normal',new THREE.BufferAttribute(Nn,3));tg.setAttribute('uv',new THREE.BufferAttribute(U,2));tg.setIndex(I);tg.computeBoundingSphere();
+   const m=new THREE.Mesh(tg,tmat);scene.add(m);MCULL.tiles.push({m,x0:-WS/2+i0*CELL,x1:-WS/2+i1*CELL,z0:-WS/2+j0*CELL,z1:-WS/2+j1*CELL})}}
  const wg=new THREE.PlaneGeometry(400000,400000);wg.rotateX(-Math.PI/2);
  water=new THREE.Mesh(wg,new THREE.MeshPhongMaterial({color:0x1b5c88,shininess:70,specular:0x7799bb,transparent:true,opacity:.85}));scene.add(water);
  // cielo y estrellas
@@ -795,8 +803,8 @@ function initWorld(){
  // nubes
  const cg=new THREE.IcosahedronGeometry(1,1);cloudMat=new THREE.MeshLambertMaterial({color:0xffffff,emissive:0x6f7f90,flatShading:true});SEED=7;
  const ctex=cloudTex();CLOUDSPR=[new THREE.SpriteMaterial({map:ctex,color:0xffffff,transparent:true,opacity:.92,depthWrite:false}),new THREE.SpriteMaterial({map:ctex,color:0xdfe5ec,transparent:true,opacity:.85,depthWrite:false})];
- for(let k=0;k<150;k++){const cx=(rnd()-.5)*200000,cz=(rnd()-.5)*200000,cy=1600+rnd()*1300,n=8+(rnd()*8|0),big=.7+rnd()*.8;
-  for(let p=0;p<n;p++){const top=p<n*.6,m=new THREE.Sprite(CLOUDSPR[top?0:1]),s=(420+rnd()*620)*big;m.scale.set(s*1.5,s*.9,1);m.position.set(cx+(rnd()-.5)*1500*big,cy+(top?rnd()*260:-rnd()*60),cz+(rnd()-.5)*1000*big);scene.add(m)}}
+ for(let k=0;k<150;k++){const cx=(rnd()-.5)*200000,cz=(rnd()-.5)*200000,cy=1600+rnd()*1300,n=8+(rnd()*8|0),big=.7+rnd()*.8,cgp=window.MOBILE?new THREE.Group():scene;if(window.MOBILE){scene.add(cgp);MCULL.clouds.push({g:cgp,x:cx,z:cz})}
+  for(let p=0;p<n;p++){const top=p<n*.6,m=new THREE.Sprite(CLOUDSPR[top?0:1]),s=(420+rnd()*620)*big;m.scale.set(s*1.5,s*.9,1);m.position.set(cx+(rnd()-.5)*1500*big,cy+(top?rnd()*260:-rnd()*60),cz+(rnd()-.5)*1000*big);cgp.add(m)}}
  // sol con halo
  SUNS=[new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex(),color:0xfff6d8,blending:THREE.AdditiveBlending,depthWrite:false,fog:false,transparent:true})),new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex(),color:0xffd9a0,blending:THREE.AdditiveBlending,depthWrite:false,fog:false,transparent:true,opacity:.45}))];
  SUNS[0].scale.set(9000,9000,1);SUNS[1].scale.set(34000,34000,1);for(const s2 of SUNS){sky.add(s2)}
@@ -899,7 +907,7 @@ function setTime(h){h=((h%24)+24)%24;TIME.h=h;let i=0;while(i<TKEYS.length-2&&TK
  const hor=lerpHex(A.hor,B.hor,t),zen=lerpHex(A.zen,B.zen,t),ang=(h-6)/12*Math.PI,el=Math.sin(ang),sx=Math.cos(ang);
  const glow=clamp(1-Math.abs(el)*4,0,1)*(nf>.1&&nf<.95?1:0),pa=sky.geometry.attributes.position,ca=sky.geometry.attributes.color,gc=new THREE.Color(h<12?0xffb070:0xff9a5a);
  for(let j=0;j<pa.count;j++){const y=pa.getY(j)/140000,x=pa.getX(j)/140000,c=hor.clone().lerp(zen,clamp(y*1.6,0,1));if(glow>0&&y<.25){const side=clamp(x*Math.sign(sx||1)*.8+.2,0,1);c.lerp(gc,side*(1-y/.25)*.75*glow)}ca.setXYZ(j,c.r,c.g,c.b)}ca.needsUpdate=true;
- scene.fog.color.copy(hor);scene.background.copy(hor);scene.fog.density=lerp(A.fog,B.fog,t);
+ scene.fog.color.copy(hor);scene.background.copy(hor);scene.fog.density=lerp(A.fog,B.fog,t);if(window.MOBILE)scene.fog.density=Math.max(scene.fog.density,8.5e-5);// Android: la niebla tapa el borde de lo cargado (60.000 ft)
  sun.color.copy(lerpHex(A.sun,B.sun,t));if(SUNS){const d=new V3(sx,el,.3).normalize().multiplyScalar(120000);for(const s2 of SUNS){s2.position.copy(d);s2.visible=el>-.06;s2.material.color.copy(lerpHex(0xff9a50,0xfff6d8,clamp(el*3,0,1)))}SUNS[1].material.opacity=.25+.35*clamp(1-el*2,0,1)}
  if(CLOUDSPR){const cc=lerpHex(A.cloud,B.cloud,t),ce=lerpHex(A.ce,B.ce,t);CLOUDSPR[0].color.copy(cc).lerp(new THREE.Color(0xffffff),.0);CLOUDSPR[1].color.copy(cc).lerp(ce,.45)}sun.intensity=lerp(A.si,B.si,t);if(el>-.08)sun.position.set(sx,Math.max(el,.06),.3);else sun.position.set(-sx*.5,.6,-.4);
  hemi.intensity=lerp(A.hemi,B.hemi,t);water.material.color.copy(lerpHex(A.water,B.water,t));cloudMat.color.copy(lerpHex(A.cloud,B.cloud,t));cloudMat.emissive.copy(lerpHex(A.ce,B.ce,t));
@@ -949,6 +957,13 @@ function apronTex(r,z0,z1){const W=512,H=Math.min(4096,Math.round((z1-z0)*2.7)),
   g.save();g.translate(px(290),pz(a+16));g.fillStyle='#e8c21a';g.font='bold 40px B612, Arial';g.textAlign='center';g.fillText(String((r.gNo0||0)+r.gates.indexOf(a)+1),0,0);g.restore()}
  const t=new THREE.CanvasTexture(c);t.anisotropy=8;return t}
 
+/* Android: sólo se dibuja lo que está a menos de 60.000 ft (18,3 km) de la cámara */
+const MCULL={tiles:[],clouds:[],t:0,R:18288};
+function mobCull(force){if(!window.MOBILE)return;const now=performance.now();if(!force&&now-MCULL.t<400)return;MCULL.t=now;const cx=camera.position.x,cz=camera.position.z,R=MCULL.R;
+ for(const t of MCULL.tiles){const dx=Math.max(t.x0-cx,0,cx-t.x1),dz=Math.max(t.z0-cz,0,cz-t.z1);t.m.visible=dx*dx+dz*dz<R*R}
+ for(const c of MCULL.clouds)c.g.visible=Math.hypot(c.x-cx,c.z-cz)<R+1600;
+ for(const r of RWY)if(r.grp)r.grp.visible=Math.hypot(r.cx-cx,r.cz-cz)<R+r.len/2+1500;
+ if(typeof STORMS!=='undefined')for(const s of STORMS)if(s.grp)s.grp.visible=Math.hypot(s.x-cx,s.z-cz)<R+s.r}
 function buildAirport(r){r.grpRef=null;
  const grp=new THREE.Group();grp.position.set(r.cx,r.elev,r.cz);grp.rotation.y=-r.hdg*D2R;scene.add(grp);r.grp=grp;
  const PM=(c,map,o={})=>new THREE.MeshPhongMaterial(Object.assign({color:c,map,shininess:5,specular:0x111111},o));
@@ -1770,7 +1785,7 @@ function stepGround(dt,F,V,pin,rud){
  const vh=Math.hypot(P.vel.x,P.vel.z),fH=tv2.set(Math.sin(P.gHdg),0,-Math.cos(P.gHdg));let s=P.vel.dot(fH);
  if(P.push){pushStep(dt);return}
  if(AP.flare&&AP.ap1){const il=ils(P.gHdg);if(il)rud=clamp(-il.loc*.6,-1,1)}
- const slk=slipAt(P.pos.x,P.pos.z),steer=clamp(.65-vh*.012,.06,.65)*(slk<1?lerp(.45,1,clamp((12-vh)/12,0,1)):1);P.gHdg+=s*Math.tan(rud*steer)/(12.6*TK*1.15)*dt;if(vh>15&&P.beta)P.gHdg+=clamp(P.beta,-.4,.4)*.09*dt*clamp((vh-15)/30,0,1);
+ const slk=slipAt(P.pos.x,P.pos.z),steer=clamp(.65-vh*.012,.06,.65)*(slk<1?lerp(.45,1,clamp((12-vh)/12,0,1)):1);P.gHdg+=s*Math.tan(rud*steer)/(12.6*TK*1.15)*dt;P.steerA=rud*steer;if(vh>15&&P.beta)P.gHdg+=clamp(P.beta,-.4,.4)*.09*dt*clamp((vh-15)/30,0,1);
  const auth=clamp((V-45)/20,0,1);if(pin>.04)P.gPitch+=pin*.1*auth*dt;else if(pin<-.04||V<50)P.gPitch-=(pin<-.04?.08:.03)*dt;
  P.gPitch=clamp(P.gPitch,0,16*D2R);P.tail=P.gPitch>11.5*D2R;P.q.setFromEuler(E.set(P.gPitch,-P.gHdg,0,'YXZ'));
  const Nf=Math.max(0,-F.y),fy=Math.max(0,F.y),ft=F.dot(fH);
@@ -1882,7 +1897,8 @@ function makeTraffic(){
   {liv:'sur',spd:240,pts:[[-40000,ft(6000),30000],[45000,ft(6000),-36000],[48000,ft(6000),-30000],[-36000,ft(6000),35000]]},
   {liv:'pat',spd:230,pts:[[-60000,ft(5000),-50000],[60000,ft(5000),40000],[56000,ft(5000),46000],[-64000,ft(5000),-44000]]},
   {liv:'fue',spd:200,pts:[[-56000,ft(3000),52000],[-36000,ft(3000),52000],[-36000,ft(3000),30000],[-56000,ft(3000),30000]]}];
- for(const p of paths){const m=buildA320(p.liv,false);scene.add(m);let L=0;const seg=[];for(let i=0;i<p.pts.length;i++){const a=p.pts[i],b=p.pts[(i+1)%p.pts.length],l=Math.hypot(b[0]-a[0],b[2]-a[2]);seg.push(l);L+=l}
+ // Android: menos tráfico en ruta
+ for(const p of(window.MOBILE?paths.filter((_,i)=>i%2===0):paths)){const m=buildA320(p.liv,false);scene.add(m);let L=0;const seg=[];for(let i=0;i<p.pts.length;i++){const a=p.pts[i],b=p.pts[(i+1)%p.pts.length],l=Math.hypot(b[0]-a[0],b[2]-a[2]);seg.push(l);L+=l}
   TRAFFIC.push({m,pts:p.pts,seg,L,spd:p.spd/KT,s:rnd()*L,x:0,y:0,z:0,vy:0,h:0})}
  // aviones estacionados
  GATES.forEach((gt,i)=>{if(gt.r.kind==='intl'||gt.remote)return;if(gt.hub||gt.lin){if(gt.i%3!==1)return}else{if(gt.r===RWY[0]&&gt.i===1)return;if(gt.r!==RWY[0]&&gt.i===0)return}const ty=gt.hub||gt.lin?(gt.i%2?'a350':'a330'):i===2?'a330':'a320',m=buildA320(['sur','pat','fue'][i%3],false,ty),TT=TYPES[ty];const off=18.8+ZF(-18.8),hh=gt.hdg*D2R,o=ty!=='a320'?18.8-(18.8+TT.st/2)*TT.k:0;m.position.set(gt.x+Math.sin(hh)*o,gt.r.elev+TT.GH,gt.z-Math.cos(hh)*o);if(ty!=='a320'){gt.jw.dock={x:300+o+(13.25+TT.st/2)*TT.k+.2,z:gt.a-2*TT.k-1.65,y:TT.GH-.95*TT.k+1.5};dock2(gt,TT,300+o);if(gt.jw2&&gt.jw2.dock){gt.jw2.ext=1;gt.jw2.update(0)}}m.rotation.y=-gt.hdg*D2R;scene.add(m);gt.jw.tgt=gt.jw.ext=1;gt.jw.update(0);statics.push(m)})}
@@ -2030,7 +2046,7 @@ function makeFlows(){
   {r:RWY.find(q=>q.code==='SALC'),type:'pc12',liv:'pat',cs:'Pingüino 12',sp:'Pingüino uno dos',delay:35},{r:RWY.find(q=>q.code==='SAPL'),type:'pc12',liv:'sur',cs:'Viento Sur 25',sp:'Viento Sur dos cinco',delay:60},
   // Lola Internacional: tráfico de largo alcance
   {r:aptByCode('SALO'),type:'a350',liv:'pat',cs:'Pingüino 350',sp:'Pingüino tres cinco cero',delay:30},{r:aptByCode('SALO'),type:'a330',liv:'fue',cs:'Fuego 880',sp:'Fuego ocho ocho cero',delay:95}];
- for(const d of defs){if(!d.r)continue;const h=d.r.len/2,m=buildA320(d.liv,false,d.type);m.visible=false;scene.add(m);let ARR,DEP,depE=d.r.ends[0];
+ for(const d of(window.MOBILE?defs.filter((_,i)=>i%2===0):defs)){if(!d.r)continue;const h=d.r.len/2,m=buildA320(d.liv,false,d.type);m.visible=false;scene.add(m);let ARR,DEP,depE=d.r.ends[0];
   if(d.type==='pc12'){// aterriza, sale al costado en la cabecera opuesta y despega en sentido contrario
    ARR=[[0,h+9000,480,55,'air'],[0,h+200,12,45,'air'],[0,h-250,0,40,'gnd'],[0,-h+250,0,8,'gnd'],[30,-h+200,0,5,'gnd'],[45,-h+200,0,0,'gnd']];
    DEP=[[45,-h+200,0,3,'gnd'],[0,-h+150,0,4,'gnd'],[0,-h+120,0,5,'gnd'],[0,-h+600,0,40,'gnd'],[0,-h+950,60,48,'air'],[0,h+9000,900,75,'air']];depE=d.r.ends[1]}
@@ -2270,7 +2286,7 @@ const P_pos=()=>P.pos;
 const AIP={list:[],r:null,lastDep:-999,lastArr:-999,t:0,queue:[],playerQ:false,talkT:0};
 const AIP_CS=[['Pingüino Air',['pat','md11']],['Fuego Express',['fue','md11']],['Viento Sur',['sur','a320']],['Pingüino Air',['pat','a330']],['Fuego Express',['fue','a320']],['Viento Sur',['sur','a350']],['Pingüino Air',['pat','a320']],['Fuego Express',['fue','a350']]];
 function makeAIPort(){const r=RWY.find(q=>q.kind==='intl'&&q.main);if(!r)return;AIP.r=r;SEED=909;
- for(let i=0;i<11;i++){const[name,[liv,ty]]=AIP_CS[i%AIP_CS.length],num=100+Math.floor(rnd()*800),m=buildA320(liv,false,ty);m.visible=false;scene.add(m);
+ for(let i=0;i<(window.MOBILE?5:11);i++){const[name,[liv,ty]]=AIP_CS[i%AIP_CS.length],num=100+Math.floor(rnd()*800),m=buildA320(liv,false,ty);m.visible=false;scene.add(m);
   AIP.list.push({i,m,T:TYPES[ty],cs:name+' '+num,sp:name+' '+spell(num),r,state:'off',timer:0,path:null,seg:0,f:0,v:0,x:0,y:0,z:0,h:0,vy:0,spd:0,air:false,gate:null,vis:false,hold:null,clr:false,pitch:0})}
 }
 function aipReset(){const r=AIP.r;if(!r)return;const L=AIP.list;AIP.queue.length=0;AIP.t=0;AIP.lastDep=-999;SEED=909+Math.floor(Math.random()*50);
@@ -3408,7 +3424,7 @@ function gfxUI(){const t=$('#t_opc');if(!t||$('#gfxbox'))return;const d=document
   (window.MOBILE?'':'<label style="display:flex;gap:8px;align-items:center;margin:8px 0 2px">Resolución <select id="gfxres"><option value="0.75">Baja (75%)</option><option value="1">Normal (100%)</option><option value="1.25">Alta (125%)</option><option value="1.5">Muy alta (150%)</option></select></label>')+'<div style="display:flex;gap:6px;margin-top:8px"><button id="gfxall">Todo activado</button><button id="gfxlow">Rendimiento</button></div>';
  t.appendChild(d);const rs=$('#gfxres');if(rs){rs.value=String(GFX.resK||1.25);rs.onchange=()=>{GFX.resK=+rs.value;gfxSave();gfxRes()}}d.addEventListener('change',e=>{const k=e.target.dataset.gfx;if(!k)return;GFX[k]=e.target.checked;gfxSave();gfxApply();SND.click&&SND.click()});
  const setAll=v=>{for(const k in GFX_DEF)GFX[k]=typeof v==='function'?v(k):v;gfxSave();gfxApply();d.querySelectorAll('[data-gfx]').forEach(c=>c.checked=GFX[c.dataset.gfx])};
- $('#gfxall').onclick=()=>setAll(true);$('#gfxlow').onclick=()=>setAll(k=>k==='smoke'||k==='sparks'||k==='rubber')}
+ if(typeof joyUI==='function')joyUI(); $('#gfxall').onclick=()=>setAll(true);$('#gfxlow').onclick=()=>setAll(k=>k==='smoke'||k==='sparks'||k==='rubber')}
 
 </script>
 <script>
@@ -3681,6 +3697,54 @@ setInterval(()=>{msgUI();msgTick()},1000);
 </script>
 <script>
 'use strict';
+/* ===== joystick de PC (el de Flight Simulator, con los drivers de Windows) =====
+ Eje X: alabeo · Eje Y: cabeceo · Rotación Z: timón · Eje Z: acelerador · Botón 1: freno (B) · Botón 2: cámara (C)
+ Cada eje se puede reasignar o invertir en Ajustes → Joystick. Todas las teclas siguen funcionando. */
+const JOY_DEF={roll:0,pitch:1,rud:5,thr:2,invRoll:false,invPitch:false,invRud:false,invThr:false,brake:0,cam:1};
+const JOY=(()=>{const o=Object.assign({},JOY_DEF);try{Object.assign(o,JSON.parse(localStorage.getItem('santifs26_joy')||'{}'))}catch(e){}return o})();
+const JS={prev:[],thrLast:null,id:'',auto:false,det:null};
+function joySave(){try{localStorage.setItem('santifs26_joy',JSON.stringify(JOY))}catch(e){}}
+function joyPad(){if(!navigator.getGamepads)return null;try{return[...navigator.getGamepads()].find(g=>g&&g.connected&&g.mapping!=='standard')||null}catch(e){return null}}
+function joyFlight(gp,dt){
+ // la primera vez: si el joystick no tiene eje 5, el timón va al 3
+ if(JS.id!==gp.id){JS.id=gp.id;JS.thrLast=null;if(!localStorage.getItem('santifs26_joy')&&gp.axes.length<=5){JOY.rud=3}}
+ const ax=(i,inv)=>{let v=gp.axes[i];if(v===undefined||isNaN(v))return 0;if(inv)v=-v;return Math.abs(v)<.06?0:(v-Math.sign(v)*.06)/.94};
+ const r=ax(JOY.roll,JOY.invRoll),p=ax(JOY.pitch,JOY.invPitch),y=ax(JOY.rud,JOY.invRud);
+ if(r)inp.rin=r;if(p)inp.pin=p;if(y)inp.rud=y;
+ // acelerador: palanca absoluta (adelante = potencia máxima); sólo manda cuando la movés, así el teclado y el A/THR siguen andando
+ let t=gp.axes[JOY.thr];if(t!==undefined&&!isNaN(t)){if(JOY.invThr)t=-t;const th=clamp((1-t)/2,0,1);if(JS.thrLast===null||Math.abs(th-JS.thrLast)>.012){if(JS.thrLast!==null){if(AP.athr&&!P.onGround&&Math.abs(th-JS.thrLast)>.05){AP.athr=false;SND.chime();toast('A/THR OFF (moviste el acelerador)',1500)}P.thr=th}JS.thrLast=th}}
+ const b=i=>gp.buttons[i]?gp.buttons[i].value:0,pr=i=>b(i)>.5&&!(JS.prev[i]>.5);
+ if(b(JOY.brake)>.5)P.brake=true;
+ if(pr(JOY.cam))onKey({code:'KeyC',key:'c'});
+ JS.prev=gp.buttons.map(x=>x.value)}
+
+/* --- Ajustes → Joystick: ver los ejes en vivo, asignarlos moviendo la palanca, invertirlos --- */
+const JOY_ROWS=[['roll','Alabeo (eje X)','invRoll'],['pitch','Cabeceo (eje Y)','invPitch'],['rud','Timón (rotación Z)','invRud'],['thr','Acelerador (eje Z)','invThr']];
+function joyUI(){if(window.MOBILE)return;const box=$('#gfxbox');if(!box||$('#joybox'))return;const d=document.createElement('div');d.id='joybox';d.style.cssText='margin-top:12px;padding-top:10px;border-top:1px solid rgba(255,255,255,.12)';
+ const opt=n=>Array.from({length:n},(_,i)=>`<option value="${i}">${i}</option>`).join('');
+ d.innerHTML=`<b style="color:#6ea8ff">Joystick</b><div id="joyst" style="font-size:12px;color:#8fa3b8;margin:2px 0 8px">Mové el joystick o apretá un botón para que el navegador lo detecte.</div>`+
+  JOY_ROWS.map(([k,n,inv])=>`<div style="display:grid;grid-template-columns:130px 62px 1fr auto auto;gap:6px;align-items:center;margin:4px 0;font-size:13px"><span>${n}</span><select data-joy="${k}">${opt(10)}</select>
+   <div style="height:8px;border-radius:4px;background:rgba(255,255,255,.1);position:relative;overflow:hidden"><i id="joybar_${k}" style="position:absolute;top:0;bottom:0;left:50%;width:0;background:linear-gradient(90deg,#5b8cff,#ff5fa8)"></i></div>
+   <label style="font-size:12px;display:flex;gap:4px;align-items:center"><input type="checkbox" data-inv="${inv}">invertir</label><button data-det="${k}" style="font-size:12px">Detectar</button></div>`).join('')+
+  `<div style="display:flex;gap:14px;flex-wrap:wrap;margin-top:8px;font-size:13px"><label>Freno (B) botón <select data-btn="brake">${Array.from({length:16},(_,i)=>`<option value="${i}">${i+1}</option>`).join('')}</select></label>
+   <label>Cámara (C) botón <select data-btn="cam">${Array.from({length:16},(_,i)=>`<option value="${i}">${i+1}</option>`).join('')}</select></label><button id="joyreset" style="font-size:12px">Valores de fábrica</button></div><div id="joybtns" style="font-size:12px;color:#8fa3b8;margin-top:6px"></div>`;
+ box.appendChild(d);
+ const sync=()=>{d.querySelectorAll('[data-joy]').forEach(s=>s.value=JOY[s.dataset.joy]);d.querySelectorAll('[data-inv]').forEach(c=>c.checked=!!JOY[c.dataset.inv]);d.querySelectorAll('[data-btn]').forEach(s=>s.value=JOY[s.dataset.btn])};sync();
+ d.addEventListener('change',e=>{const t=e.target;if(t.dataset.joy)JOY[t.dataset.joy]=+t.value;else if(t.dataset.inv)JOY[t.dataset.inv]=t.checked;else if(t.dataset.btn)JOY[t.dataset.btn]=+t.value;else return;JS.thrLast=null;joySave()});
+ d.addEventListener('click',e=>{const b=e.target.closest('[data-det]');if(!b)return;const gp=joyPad();if(!gp){$('#joyst').textContent='No encuentro el joystick: movelo un poco y probá de nuevo.';return}
+  JS.det={k:b.dataset.det,base:gp.axes.slice(),t:performance.now(),b};b.textContent='Mové…'});
+ $('#joyreset').onclick=()=>{Object.assign(JOY,JOY_DEF);joySave();sync()};
+ // lectura en vivo mientras el panel está a la vista
+ setInterval(()=>{if(!d.offsetParent)return;const gp=joyPad();if(!gp){$('#joyst').textContent='Joystick: no detectado (mové la palanca o apretá un botón).';return}
+  $('#joyst').textContent='Conectado: '+gp.id.slice(0,60)+' · '+gp.axes.length+' ejes, '+gp.buttons.length+' botones';
+  for(const[k,,inv]of JOY_ROWS){let v=gp.axes[JOY[k]]||0;if(JOY[inv])v=-v;const bar=$('#joybar_'+k);if(bar){bar.style.left=(v<0?50+v*50:50)+'%';bar.style.width=Math.abs(v)*50+'%'}}
+  const on=gp.buttons.map((x,i)=>x.value>.5?i+1:0).filter(Boolean);$('#joybtns').textContent='Botones apretados: '+(on.length?on.join(', '):'ninguno');
+  if(JS.det){let best=-1,bv=.35;gp.axes.forEach((v,i)=>{const dv=Math.abs(v-(JS.det.base[i]||0));if(dv>bv){bv=dv;best=i}});
+   if(best>=0){JOY[JS.det.k]=best;joySave();JS.det.b.textContent='Detectar';JS.det=null;JS.thrLast=null;sync()}else if(performance.now()-JS.det.t>6000){JS.det.b.textContent='Detectar';JS.det=null}}},100)}
+
+</script>
+<script>
+'use strict';
 // fotos de cada hora para el menú (capturas de Santi, recortadas y agrandadas)
 const NM_FOTOS={
  noche:'data:image/jpeg;base64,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NFTdk3EUyKCFlYA9aYIyM4NSUUrhdjNrUmGqSii4XI8E9hS7T3p9FO4XG+WKUKo7UtFK4BR1oopCDAoxRRQAmKMUtFMY0qSynPTt607FFFABijFFFIQYoxRRQAmKMUtFMBMUYpaKLgJj2pMU6ii4xuKMU6ii4CUUUUxhRRRQAUUUUALmikpc0hBRRRSEFFFFABRiiigAxRiiigBMUYpaKYxMUtFFIQUUUUAFFFFABRRRQAclkVRlnYIo9SeldFr/AIC8b+FrKK+8ReH57G0lUMkzIQrA9MGudywZHRtrxsHQ+jDoa7fxR8WviN4z8OweH/Euvx3umQ4CxLCqHgYGSFBP41L5rqxStbU4gcgEdDRQAAAB0AwKKokKKKKACiiigApiSb5XjxgrT6MDOccmgAooooAKKKKACiiigAooooAKKKKACiiigBKKMUVRQUUUcUAFFFFABRSBgehziloAUdKKSikIWiiikIKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooASiiiqKCiiigAo7EeoxRRQBFDGIk6kk9aloooAKKKKACiiigA7UtJRSELRSUUWCwtFJRmiwWFopM0ZosFhaKTNGaAFopM0uaACiiikIKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiigjIx0oAKKAMDGc0UAFRzM6RgxgFs45qSigBBnaN3WloooASiiiqKCiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKADNGaKKAFopKKVhWFopKM0WCwtFJmlzQAUUZopCCiiigAooooAKKKKACiiigAooooAKKKKAEoooqigooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigBaKSikIWikpaACiiikIKKKKACiiigBKKKKooKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooopCFopKKLBYWjNJRQAUUUUxhRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUlGaQhaKTNJQAtGaSigBc0ZpKKAFzRmkopgLRSUUgFopKKAFpabRQA6im0UAOoptFADqKbRTGOoptFADqSkooELRSUUALmjNJRSAXNGaSigB1FFFMYUUUUAFFFFABRRSUriuLRSZpM0AOpKSigBc0ZpKKADNFFFMAopM0ZoAWikpKAHZpM0lFAC5ozSUUALmjNJRQA7NGabRQA7NGabRQA7NGabRQA7NGabRQAuaM0lFAC5ozSUUALmjNJRQAuaM0lFAC5ozSUUALmjNJmigAooooAkooooGFFFFABRRRSYgpDS000AFFFFMYUUUUCCiiigQHpTaU0lAwooooAKKKKBBRSZooAXNGaSigBc0ZpKKADNGaKKADNGaKKADNGaKKADNGaKKADNGaSjNAC5ozSZozQAuaKTNGaBi0UUUCCiiigApaBRQMKKKKBElFFFBQUUUUAFFFJUiCkpc0lMAooopgFFJmjNAC0maSigAooooAKKM0lAhc0lFJmgBaTNJRQMXNGaSinYBc0ZpKKLAFFFFABRRRQAUUUUAFFFFAgooooAKKKKACiiikUFOptLQIWiiigQUtJQKBi0UUUCJKKKKQwpKM0lACk0lFFMAoopM0ALSZpKKACiiigAoopM0CFzSUUUAFFJmkoGLmkoozTAKTNFFABmjNFFABmiiikAUUUUDCiiigBaKSlFAgooopiCiiigAooooAKKKKACiiikMUUtIKWgAooooEKKKSloGf/9k=',
@@ -3772,11 +3836,12 @@ function nmBuild(){const mn=document.getElementById('menu');if(!mn||mn.dataset.n
 .nm-chip{font:inherit;font-size:13px;font-weight:600;text-transform:none;letter-spacing:0;color:#dfe6fb;padding:7px 12px;border-radius:99px;cursor:pointer;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);transition:all .2s}
 .nm-chip:hover{background:rgba(255,255,255,.12)}.nm-chip.on{background:linear-gradient(90deg,#5b8cff,#a06bff);border-color:transparent;color:#fff}
 .nm-modal{position:absolute;inset:0;display:grid;place-items:center;background:rgba(3,5,12,.6);opacity:0;pointer-events:none;transition:opacity .3s;z-index:3}.nm-modal.on{opacity:1;pointer-events:auto}
-.nm-modal>div{width:min(860px,94vw);max-height:84vh;overflow:auto;padding:22px;border-radius:22px;background:#0d1222;border:1px solid rgba(255,255,255,.12)}
+.nm-modal>div{width:min(860px,94vw);color:#e8eefc;max-height:84vh;overflow:auto;padding:22px;border-radius:22px;background:#0d1222;border:1px solid rgba(255,255,255,.12)}
 .nm-modal .keys{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:6px 18px}.nm-modal .keys div{display:flex;justify-content:space-between;gap:10px;font-size:13px;color:#b9c4e0;border-bottom:1px solid rgba(255,255,255,.06);padding:5px 0}
 .nm-modal kbd{font-family:'B612 Mono',monospace;color:#fff;background:rgba(255,255,255,.08);padding:1px 7px;border-radius:6px}
 .nm-flash{position:absolute;inset:0;background:radial-gradient(circle at 50% 50%,rgba(170,140,255,.35),transparent 60%);opacity:0;pointer-events:none}
 .nm-flash.go{animation:nmFlash .7s ease}@keyframes nmFlash{0%{opacity:0}30%{opacity:1}100%{opacity:0}}
+#nm_sb #gfxbox{margin:0;border-color:rgba(255,255,255,.12)}#nm_sb label{font-size:14px}#nm_sb button{font:inherit;font-size:13px;padding:7px 12px;border-radius:10px;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.07);color:#fff;cursor:pointer}#nm_sb select{font:inherit;background:#1a2036;color:#fff;border:1px solid rgba(255,255,255,.2);border-radius:8px;padding:4px 6px}
 /* versión liviana (Android): sin desenfoques ni animaciones pesadas */
 #menu.nm.lite .nm-card,#menu.nm.lite .nm-side,#menu.nm.lite .nm-spec{backdrop-filter:none;-webkit-backdrop-filter:none;background:rgba(16,22,40,.92)}
 #menu.nm.lite .nm-logo{animation:none}#menu.nm.lite .nm-card{animation:none;opacity:1}#menu.nm.lite .nm-st{transition:opacity .2s}
@@ -3810,6 +3875,7 @@ function nmBuild(){const mn=document.getElementById('menu');if(!mn||mn.dataset.n
    <div class="nm-opt">Cámara inicial${chips('camsel',[['1','Cabina 3D'],['0','Persecución']])}</div></div>
   <div class="nm-row"><button class="nm-btn ghost" id="nm_wb">← Volver</button><button class="nm-btn big" id="nm_go">¡Volar! ✈</button></div></section>
  <div class="nm-modal" id="nm_km"><div><div class="nm-row" style="justify-content:space-between;margin-bottom:12px"><h2 class="nm-h" style="margin:0">Controles</h2><button class="nm-btn ghost" id="nm_kx">Cerrar</button></div><div id="nm_kb"></div></div></div>
+ <div class="nm-modal" id="nm_sm"><div style="width:min(520px,94vw)"><div class="nm-row" style="justify-content:space-between;margin-bottom:12px"><h2 class="nm-h" style="margin:0">Ajustes</h2><button class="nm-btn ghost" id="nm_sx">Cerrar</button></div><div id="nm_sb"></div></div></div>
  <div id="nm_hidden" hidden></div>`;
  // los selectores de siempre quedan escondidos: el resto del simulador los sigue leyendo
  if(keep)$('#nm_hidden').appendChild(keep);if(keys)$('#nm_kb').appendChild(keys);if(note){note.classList.add('nm-foot');$('#nm_kb').appendChild(note)}
@@ -3826,7 +3892,10 @@ function nmBuild(){const mn=document.getElementById('menu');if(!mn||mn.dataset.n
  $('#nm_wb').onclick=()=>{NMS.click();if(MNU.mode&&MNU.mode.p!==undefined){nmShow('plan');$('#menu').hidden=true;$('#plan').hidden=false}else nmShow('hangar')};
  $('#nm_go').onclick=()=>{NMS.go();const f=MNU.after;MNU.after=null;if(f)f()};
  $('#nm_keys').onclick=()=>{NMS.click();$('#nm_km').classList.add('on')};$('#nm_kx').onclick=()=>{NMS.click();$('#nm_km').classList.remove('on')};
- $('#nm_set').onclick=()=>{NMS.click();$('#panel').hidden=false;showTab('opc')};
+ // Ajustes del menú principal: una ventana propia que se cierra (en el avión sigue el panel de siempre)
+ $('#nm_set').onclick=()=>{NMS.click();const g=$('#gfxbox');if(g)$('#nm_sb').appendChild(g);$('#nm_sm').classList.add('on')};
+ const sClose=()=>{const g=$('#gfxbox'),t=$('#t_opc');if(g&&t)t.appendChild(g);$('#nm_sm').classList.remove('on')};
+ $('#nm_sx').onclick=()=>{NMS.click();sClose()};$('#nm_sm').onclick=e=>{if(e.target.id==='nm_sm')sClose()};$('#nm_km').onclick=e=>{if(e.target.id==='nm_km')$('#nm_km').classList.remove('on')};
  nmHour($('#hoursel')?$('#hoursel').value:'13');nmSyncChips();nmShow('home',true)}
 function nmSyncChips(){document.querySelectorAll('#menu .nm-chips').forEach(c=>{const s=document.getElementById(c.dataset.for);c.querySelectorAll('.nm-chip').forEach(b=>b.classList.toggle('on',!!s&&s.value===b.dataset.v))})}
 function nmHour(v){const s=$('#hoursel');if(s)s.value=v;MNU.hourV=v;document.querySelectorAll('#menu .nm-hour').forEach(b=>b.classList.toggle('sel',b.dataset.h===v))}
@@ -3953,6 +4022,7 @@ function readInput(dt){
  P.brake=!!K.KeyB;P.rev=!!K.KeyR;
  let gp=null;if(!GP_OFF&&navigator.getGamepads){try{gp=[...navigator.getGamepads()].find(g=>g&&g.connected)||null}catch(e){GP_OFF=true}}
  if(gp&&typeof padFlight==='function'){padFlight(gp,dt);gp=null}
+ if(gp&&gp.mapping!=='standard'&&typeof joyFlight==='function'){joyFlight(gp,dt);gp=null}
  if(gp){const dz=v=>Math.abs(v)<.08?0:v,a0=dz(gp.axes[0]||0),a1=dz(gp.axes[1]||0),a2=dz(gp.axes[2]||0);if(a0)inp.rin=a0;if(a1)inp.pin=a1;if(a2)inp.rud=a2;
   const b=i=>gp.buttons[i]?gp.buttons[i].value:0,pr=i=>b(i)>.5&&!(gpPrev[i]>.5);P.thr=clamp(P.thr+(b(7)-b(6))*.4*dt,0,1);if(b(0)>.5)P.brake=true;if(b(5)>.5)P.rev=true;
   if(pr(2))onKey({code:'KeyF',key:'f'});if(pr(3))onKey({code:'KeyG',key:'g'});if(pr(8))onKey({code:'KeyC',key:'c'});if(pr(9))onKey({code:'KeyP',key:'p'});if(pr(4))onKey({code:'Space',key:' '});if(pr(1))onKey({code:'KeyZ',key:'z'});
@@ -4107,7 +4177,7 @@ function snapshot(dt){const V=(P.va||P.vel).length(),rho=rhoAt(P.pos.y),ias=V*Ma
  const S={pitch:E.x,hdg,bank:-E.z,ias,tas:V*KT,gs:Math.hypot(P.vel.x,P.vel.z)*KT,alt:(P.pos.y-GH)*FT,galt:gy*FT,raft:(P.pos.y-GH-gy)*FT,vs:P.vel.y*196.85,mach:V/aSnd(P.pos.y),
   trk:Math.hypot(P.vel.x,P.vel.z)>3?Math.atan2(P.vel.x,-P.vel.z):hdg,gamma:Math.asin(clamp(P.vel.y/Math.max(V,1),-1,1)),vs1g,vls:vs1g*1.23,vmax,trend};S.ils=ils(hdg);return S}
 function frame(now){requestAnimationFrame(frame);const dt=Math.min(.05,(now-last)/1000);last=now;frameN++;const t=now/1000;
- if(RP.active&&running){replayFrame(dt,t);renderer.render(scene,camera);return}
+ if(RP.active&&running){replayFrame(dt,t);mobCull();renderer.render(scene,camera);return}
  if(running){readInput(dt);if(!paused&&SNAP)crewTick(dt,SNAP);if(!paused&&!P.crashed){acc+=dt;while(acc>=1/120){step(1/120);acc-=1/120}}}
  const S=SNAP=snapshot(dt);
  recTick(dt);
@@ -4117,7 +4187,7 @@ function frame(now){requestAnimationFrame(frame);const dt=Math.min(.05,(now-last
   if(P.gate&&!P.push&&Math.hypot(P.pos.x-P.gate.x,P.pos.z-P.gate.z)>40)P.gate=null;
   plane.position.copy(P.pos);plane.quaternion.copy(P.q);
   E.setFromQuaternion(P.q,'YXZ');
-  powerLights();flexTick(dt);waterTick(dt);gfxTick(dt);snowTick(dt);animA320(plane,{flap:P.flap,gear:P.gear,gearT:P.gearT,spoil:P.spoil,ail:clamp(P.pr/.27,-1,1)*(P.onGround?0:1)+(P.onGround?inp.rin:0),elev:P.onGround?inp.pin:clamp(P.qr/.11,-1,1),rud:inp.rud,wheelSpd:P.onGround?P.wheelSpd:0,tilt:P.onGround?0:1,n1:P.n1||0,n1e:P.eng&&P.n1e?P.n1e.map((v,i)=>P.eng[i]>0?v:0):null,rev:P.rev&&P.onGround?1:0,doors:P.doors,lights:P.powered?LIGHTS:NOLIGHTS,night:TOD!=='day'},dt,t);
+  powerLights();flexTick(dt);waterTick(dt);gfxTick(dt);snowTick(dt);animA320(plane,{flap:P.flap,gear:P.gear,gearT:P.gearT,spoil:P.spoil,ail:clamp(P.pr/.27,-1,1)*(P.onGround?0:1)+(P.onGround?inp.rin:0),elev:P.onGround?inp.pin:clamp(P.qr/.11,-1,1),rud:inp.rud,wheelSpd:P.onGround?P.wheelSpd:0,tilt:P.onGround?0:1,steer:P.onGround?P.steerA||0:0,n1:P.n1||0,n1e:P.eng&&P.n1e?P.n1e.map((v,i)=>P.eng[i]>0?v:0):null,rev:P.rev&&P.onGround?1:0,doors:P.doors,lights:P.powered?LIGHTS:NOLIGHTS,night:TOD!=='day'},dt,t);
   const gy=gAt(P.pos.x,P.pos.z),agl=P.pos.y-GH-gy;
   updPapi();updCam(dt,S);updateCockpit(S,dt);SND.update(S);if(frameN%10===0){updFCU();syncPanel()}
   if(!$('#mcdu').hidden&&(MCDU.dirty||frameN%10===0)){const mg=$('#mcs').getContext('2d');drawMCDUScreen(mg,0,0,480,300);MCDU.dirty=true}
@@ -4125,10 +4195,10 @@ function frame(now){requestAnimationFrame(frame);const dt=Math.min(.05,(now-last
  else{// menú: en el hangar se dibuja la escena del hangar en vez del mundo
   if(MNU.st==='hangar'&&HNG.on){if(nmHangarFrame(dt))renderer.render(HNG.scene,HNG.cam);return}
   // en Android el fondo del menú es una foto fija del mundo (la cámara girando trababa la tablet)
-  if(MNU.lite){if(MNU.drawn)return;MNU.drawn=true;camera.clearViewOffset();camera.position.set(-2600,900,5200);camera.up.set(0,1,0);camera.lookAt(0,120,0);camera.fov=55;camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();sky.position.copy(camera.position);if(plane){plane.userData.ext.visible=true;CK.g.visible=false}renderer.render(scene,camera);return}
+  if(MNU.lite){if(MNU.drawn)return;MNU.drawn=true;camera.clearViewOffset();camera.position.set(-2600,900,5200);camera.up.set(0,1,0);camera.lookAt(0,120,0);camera.fov=55;camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();sky.position.copy(camera.position);if(plane){plane.userData.ext.visible=true;CK.g.visible=false}mobCull(true);renderer.render(scene,camera);return}
   camera.clearViewOffset();const tt=now*.00004;camera.position.set(Math.sin(tt)*9000,2200,Math.cos(tt)*9000+2000);camera.up.set(0,1,0);camera.lookAt(0,300,0);camera.fov=55;camera.updateProjectionMatrix();sky.position.copy(camera.position);
   if(plane){plane.userData.ext.visible=true;CK.g.visible=false;plane.userData.P.fus.visible=true;if(plane.userData.cabin)plane.userData.cabin.grp.visible=false}timeTick(dt);updateTraffic(dt,t);updateFlows(dt,t);updateAIPort(dt,t)}
- renderer.render(scene,camera);drawHud(S)}
+ mobCull();renderer.render(scene,camera);drawHud(S)}
 function resize(){MNU.drawn=false;renderer.setSize(innerWidth,innerHeight,false);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix()}
 addEventListener('resize',()=>{resize();if(!$('#map').hidden)drawRouteMap()});
 
