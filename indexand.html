@@ -2183,7 +2183,15 @@ function stairsTick(dt){const m=VEH&&VEH.stairs;if(!m)return;P.stairsT+=clamp(P.
  // el frente del camión mira hacia la puerta (hacia +r del avión)
  const out=24*(1-e)+3.75;m.position.set(d.x-F.r.x*out,gy,d.z-F.r.z*out);m.rotation.y=-(F.h+Math.PI/2);
  const st=m.getObjectByName('st');st.scale.set(1,clamp(H/3.0,.6,1.7),1);
- if(P.stairs&&P.stairsT>.98)P.doorsT.L1=1}
+ if(P.stairs&&P.stairsT>.98)P.doorsT.L1=1;
+ // A330 y A350 en APRON: segunda escalera en la puerta de atrás (D2) para embarcar más rápido
+ const z2=stairs2Z();if(z2!==null&&!VEH.stairs2){VEH.stairs2=m.clone();(m.parent||scene).add(VEH.stairs2)}const m2=VEH.stairs2;if(!m2)return;
+ m2.visible=z2!==null&&m.visible;if(!m2.visible)return;const d2=planeLocal(-2.02,-.95,z2),gy2=gAt(d2.x,d2.z),out2=30*(1-smooth(clamp(P.stairsT*1.15-.15,0,1)))+3.75;
+ m2.position.set(d2.x-F.r.x*out2,gy2,d2.z-F.r.z*out2);m2.quaternion.copy(m.quaternion);m2.getObjectByName('st').scale.set(1,clamp((d2.y-gy2)/3.0,.6,1.7),1);
+ if(P.stairs&&P.stairsT>.98)P.doorsT.D2=1;else if(!P.stairs)P.doorsT.D2=0}
+// z de la puerta trasera si corresponde una segunda escalera (sólo A330/A350 en una posición remota)
+function stairs2Z(){return P.gate&&P.gate.remote&&ACT&&!ACT.prop?door2Z(ACT):null}
+function stair2World(){const F=planeFrame(),d=planeLocal(-2.02,-.95,stairs2Z()),top=d.clone().addScaledVector(F.r,-.55),bot=d.clone().addScaledVector(F.r,-6.6);bot.y=gAt(bot.x,bot.z);return{bot,top,F}}
 
 </script>
 <script>
@@ -2441,9 +2449,14 @@ function paxPathFor(seatI){const C=PAX.cab,L=C.L,s=L.seats[seatI],f=L.floor,u=L.
  if(PAX.via==='jet'){const z2=paxDual();if(z2!==null&&s.z>z2)return[...jetPath(PAX.gate,PAX.gate.jw2),planePt(-1.75,f,z2),planePt(-.6*u,f,z2),planePt(ax,f,z2),planePt(ax,f,s.z),planePt(s.x,f,s.z)];
   return[...jetPath(PAX.gate),planePt(-1.75,f,L.doorZ),planePt(-.6*u,f,L.doorZ),...inside]}
  const S=stairWorld(),V=PAX.vp;const pre=[V.door.clone(),S.bot,S.top];
+ // segunda escalera: los asientos de atrás suben por la puerta trasera
+ const z3=paxStairs2(),zs=paxSplit2();if(z3!==null&&s.z>zs){const S2=stair2World(),mid=V.door.clone().lerp(S2.bot,.5);mid.y=gAt(mid.x,mid.z);return[V.door.clone(),mid,S2.bot,S2.top,planePt(-1.75,f,z3),planePt(-.6*u,f,z3),planePt(ax,f,z3),planePt(ax,f,s.z),planePt(s.x,f,s.z)]}
  if(ACT.prop)return[...pre,planePt(-.55*u,f,L.doorZ),...inside];
  return[...pre,planePt(-1.75,f,L.doorZ),planePt(-.6*u,f,L.doorZ),...inside]}
 /* manga doble conectada a la segunda puerta (A350/A330): devuelve la z de esa puerta */
+function paxStairs2(){return PAX.via==='bus'&&typeof stairs2Z==='function'&&stairs2Z()!==null&&P.stairsT>.97&&P.doors.D2>.9?stairs2Z():null}
+// a partir de qué fila suben por la escalera de atrás: la mitad del avión (o la puerta trasera si queda más atrás)
+function paxSplit2(){const z2=paxStairs2();if(z2===null)return null;const C=PAX.cab;if(!C.splitZ){const zs=C.L.seats.map(s=>s.z).sort((a,b)=>a-b);C.splitZ=zs[Math.floor(zs.length/2)]}return Math.max(z2,C.splitZ)}
 function paxDual(){const g=PAX.gate;return g&&g.jw2&&g.jw2.dock&&g.jw2.ext>.9&&P.doors.D2>.9?door2Z(ACT):null}
 function boardingStart(dir){const gt=P.gate;let via='jet';
  if(ACT.prop){if(!P.onGround||P.vel.length()>.3||P.eng[0]>0){toast('Apagá el motor y detené el avión antes del embarque.',2500);return}if(P.doors.L2<.95){toast('Primero bajá la puerta escalera (J).',2500);return}via='van'}
@@ -2455,7 +2468,7 @@ function boardingStart(dir){const gt=P.gate;let via='jet';
   const n=Math.max(1,Math.round(free.length*(.72+Math.random()*.25)));PAX.queue=free.slice(0,n);PAX.mode='board';PAX.total=n;PAX.boarded=0}
  else{const occ=C.occ.map((o,i)=>o?i:-1).filter(i=>i>=0).sort((a,b)=>C.L.seats[a].z-C.L.seats[b].z);if(!occ.length){toast('No hay pasajeros a bordo.',2000);return}PAX.queue=occ;PAX.mode='deboard';PAX.total=occ.length;PAX.boarded=0}
  PAX.vehN=via==='jet'?0:via==='van'?1:clamp(Math.ceil(PAX.total/60),2,3);PAX.vi=0;PAX.veh=null;PAX.vq=Math.ceil(PAX.total/Math.max(1,PAX.vehN));
- const what=via==='van'?' Viene la van.':via==='bus'?` Vienen ${PAX.vehN} ómnibus.`:via==='jet'&&gt.jw2&&gt.jw2.dock?' Por las dos mangas.':'';toast((dir>0?`Embarque: ${PAX.total} pasajeros.`:`Desembarque: ${PAX.total} pasajeros.`)+what,3500)}
+ const what=via==='van'?' Viene la van.':via==='bus'?` Vienen ${PAX.vehN} ómnibus.`+(paxStairs2()!==null?' Por las dos escaleras.':''):via==='jet'&&gt.jw2&&gt.jw2.dock?' Por las dos mangas.':'';toast((dir>0?`Embarque: ${PAX.total} pasajeros.`:`Desembarque: ${PAX.total} pasajeros.`)+what,3500)}
 function paxStop(){if(PAX.mode==='board'){for(const w of PAX.list)PAX.cab.occ[w.seat]=true;for(const i of PAX.queue)PAX.cab.occ[i]=true}PAX.list.length=0;PAX.queue.length=0;PAX.mode='';if(PAX.wk)PAX.wk.count=0;seatedRefresh();
  if(PAX.veh){PAX.veh.m.visible=false;PAX.veh=null}if(VEH&&VEH.van){VEH.van.visible=false;for(const k of['bus1','bus2','bus3'])VEH[k].visible=false}}
 // vehículos que traen o se llevan pasajeros
@@ -2478,7 +2491,7 @@ function paxTick(dt){if(!PAX.mode)return;
    if(PAX.mode==='deboard'&&(V.c>=PAX.vq||!PAX.queue.length)&&V.t>2&&!PAX.list.some(w=>w.veh===V)){V.state='out';V.t=0}}}
  const canSpawn=PAX.via==='jet'||PAX.veh&&PAX.veh.state==='park'&&PAX.veh.t>1.5&&(PAX.mode==='deboard'?PAX.veh.c+PAX.list.filter(w=>w.veh===PAX.veh).length<PAX.vq:PAX.veh.c<PAX.vq);
  if(PAX.queue.length&&PAX.spawnT<=0&&PAX.list.length<200&&canSpawn){const i=PAX.queue.shift();let path=paxPathFor(i);if(PAX.mode==='deboard'){path=path.reverse();C.occ[i]=false;seatedRefresh()}
-  const w={seat:i,path,seg:0,f:0,v:1.15+Math.random()*.35,ph:Math.random()*6,col:i,veh:PAX.veh,d2:PAX.via==='jet'&&paxDual()!==null&&C.L.seats[i].z>paxDual()};if(PAX.mode==='board'&&PAX.veh)PAX.veh.c++;PAX.list.push(w);PAX.spawnT=(.9+Math.random()*.8)*(PAX.via==='jet'&&paxDual()!==null?.5:1)}
+  const w={seat:i,path,seg:0,f:0,v:1.15+Math.random()*.35,ph:Math.random()*6,col:i,veh:PAX.veh,d2:PAX.via==='jet'?paxDual()!==null&&C.L.seats[i].z>paxDual():paxStairs2()!==null&&C.L.seats[i].z>paxSplit2()};if(PAX.mode==='board'&&PAX.veh)PAX.veh.c++;PAX.list.push(w);PAX.spawnT=(.9+Math.random()*.8)*((PAX.via==='jet'&&paxDual()!==null)||paxStairs2()!==null?.5:1)}
  const M4=new THREE.Matrix4(),q=new THREE.Quaternion(),sc=new V3(1,1,1),pos=new V3();let n=0;
  for(let k=0;k<PAX.list.length;k++){const w=PAX.list[k];const A=w.path[w.seg],B=w.path[w.seg+1];
   let v=w.v;let ahead=null;for(let q=k-1;q>=0;q--)if(PAX.list[q].d2===w.d2){ahead=PAX.list[q];break}if(ahead&&ahead.seg===w.seg&&ahead.f>w.f){const d=(ahead.f-w.f)*A.distanceTo(B);if(d<.75)v=0}
