@@ -399,7 +399,7 @@ function paintFuselage(liv,W,T){
  const pz=z=>(z+T.L/2)/T.L*W,px=s=>pz(T.Z(s-18.8)),mpx=W/T.L,py=th=>th/(2*Math.PI)*H,pyS=(s,y,side)=>py(yToTh(s,y,side));
  g.fillStyle='#f4f6f8';g.fillRect(0,0,W,H);
  g.fillStyle='#cfd4da';g.fillRect(px(2),py(Math.PI*.68),px(35)-px(2),py(Math.PI*.64));
- const zA=T.Z(-11.4),zB=T.Z(11.1),doorsZ=[[T.Z(-13.65),T.Z(-12.85)],[T.Z(11.5),T.Z(12.3)],...T.extraDoors];
+ const zA=T.Z(-11.4),zB=T.Z(11.1),doorsZ=[[T.Z(-13.05),T.Z(-12.25)],[T.Z(11.5),T.Z(12.3)],...T.extraDoors];
  for(const side of[1,-1]){
   const cl=(s,y)=>y+(s>30?(s-30)*.12:0);
   g.fillStyle=liv.tail;g.beginPath();for(let s=2.2;s<=36;s+=.2)g.lineTo(px(s),pyS(s,cl(s,-.25),side));for(let s=36;s>=2.2;s-=.2)g.lineTo(px(s),pyS(s,cl(s,-.48),side));g.fill();
@@ -549,7 +549,7 @@ const TRI=!!T.tri,FY0=TRI?4.05:1.3,FY1=TRI?9.7:7.4;
    const hp=hinge==='fwd'?new V3(...fusPt(s0,(t0+t1)/2,1.004,Z)):new V3(...fusPt((s0+s1)/2,t0,1.004,Z));g.translate(-hp.x,-hp.y,-hp.z);
    const grp=new THREE.Group();grp.position.copy(hp);ext.add(grp);grp.add(new THREE.Mesh(g,M.white));
    const hole=new THREE.Mesh(g.clone(),PH(0x20262d,5,{side:THREE.DoubleSide}));hole.position.copy(hp);hole.scale.setScalar(.995);hole.visible=false;ext.add(hole);grp.userData={hole,hinge,side};return grp};
-  P.doors.L1=doorPatch(5.15,5.95,-.95,1,-1,'fwd');P.doors.R1=doorPatch(5.15,5.95,-.95,1,1,'fwd');P.doors.L2=doorPatch(30.3,31.1,-.95,1,-1,'fwd');
+  P.doors.L1=doorPatch(5.75,6.55,-.95,1,-1,'fwd');P.doors.R1=doorPatch(5.75,6.55,-.95,1,1,'fwd');P.doors.L2=doorPatch(30.3,31.1,-.95,1,-1,'fwd');
   P.doors.CF=doorPatch(8.8,10.6,-1.95,-.9,1,'top');P.doors.CA=doorPatch(24,25.8,-1.95,-.9,1,'top');
   // segunda puerta delantera (A350/A330) para la manga doble
   if(T.key==='a350'||T.key==='a330'){const inv=v=>{let lo=-20,hi=20;for(let k=0;k<40;k++){const m=(lo+hi)/2;if(Z(m)<v)lo=m;else hi=m}return lo+18.8},e=T.extraDoors[0];P.doors.D2=doorPatch(inv(e[0])+.02,inv(e[1])-.02,-.95,1,-1,'fwd')}}
@@ -1226,7 +1226,7 @@ function buildCockpit(plane,T=TYPES.a320){
  for(let i=0;i<3000;i++){cp.g.fillStyle=`rgba(255,255,255,${Math.random()*.05})`;cp.g.fillRect(Math.random()*256,Math.random()*256,1,2)}cp.t.wrapS=cp.t.wrapT=THREE.RepeatWrapping;cp.t.repeat.set(4,5);
  const fl=new THREE.Mesh(new THREE.PlaneGeometry(3.6,4.2),PH(0xffffff,{map:cp.t,shininess:2}));fl.rotation.x=-Math.PI/2;fl.position.set(0,-.62,-15.2);g.add(fl);
  // pared trasera con puerta
- texPlane(3.8,3.2,512,512,(c,w,h)=>{panelBG(c,w,h,'#4d5763');c.strokeStyle='#2a2f35';c.lineWidth=6;c.strokeRect(186,120,140,392);c.fillStyle='#1d2228';c.fillRect(236,200,40,26);c.fillStyle='#6b7682';c.fillRect(300,330,14,40)},g,[0,.3,-13.25],[0,Math.PI,0]);
+ texPlane(3.8,3.2,512,512,(c,w,h)=>{panelBG(c,w,h,'#4d5763');c.strokeStyle='#2a2f35';c.lineWidth=6;c.strokeRect(186,120,140,392);c.fillStyle='#1d2228';c.fillRect(236,200,40,26);c.fillStyle='#6b7682';c.fillRect(300,330,14,40)},g,[0,.3,-13.35],[0,Math.PI,0]);// la pared va delante de la puerta L1 (antes la manga quedaba dentro de la cabina)
  /* --- panel principal --- */
  const pan=new THREE.Group();pan.position.set(0,.33,-16.52);pan.rotation.x=-.22;g.add(pan);
  const PW=2048,PHh=606,ppx=x=>(x+1.15)/2.3*PW,ppy=y=>(.34-y)/.68*PHh;
@@ -1700,7 +1700,7 @@ let MASS=64000,WAREA=122.6,TMAX=236000,GH=3.62,TK=1,ZF=z=>z,ACT=null;
 function setType(T){ACT=T;MASS=T.mass;WAREA=T.area;TMAX=T.tmax;GH=T.GH;TK=T.k;ZF=T.Z}
 const noseDist=()=>-ZF(-18.8)*TK;
 function gateSpot(gt){const off=18.8-noseDist(),h=gt.hdg*D2R;return{x:gt.x+Math.sin(h)*off,z:gt.z-Math.cos(h)*off}}
-function setDock(gt){const off=18.8-noseDist(),cgx=300+off,xpl=-2*TK,zpl=ZF(-13.25)*TK;gt.jw.dock={x:cgx-zpl+.2,z:gt.a+xpl-1.65,y:GH-.95*TK+1.5};dock2(gt,ACT,cgx)}
+function setDock(gt){const off=18.8-noseDist(),cgx=300+off,xpl=-2*TK,zpl=ZF(-12.65)*TK;gt.jw.dock={x:cgx-zpl+.2,z:gt.a+xpl-1.65,y:GH-.95*TK+1.5};dock2(gt,ACT,cgx)}
 /* segunda puerta delantera (antes del ala): solo A350 y A330 usan la manga doble */
 const door2Z=T=>T&&(T.key==='a350'||T.key==='a330')&&T.extraDoors.length?(T.extraDoors[0][0]+T.extraDoors[0][1])/2:null;
 function dock2(gt,T,cgx){if(!gt.jw2)return;const z2=door2Z(T);gt.jw2.dock=z2===null?null:{x:cgx-z2*T.k+.2,z:gt.a-2*T.k-1.65,y:T.GH-.95*T.k+1.5}}
@@ -2173,7 +2173,7 @@ const VEH_SPOT_PC={gpu:[6,-24,0],fuel:[40,6,0],cones:[0,0,0]};
 function planeFrame(){const h=P.gHdg;return{f:new V3(Math.sin(h),0,-Math.cos(h)),r:new V3(Math.cos(h),0,Math.sin(h)),h}}
 // punto en el mundo a partir de coordenadas del avión (unidades del modelo: x derecha, z hacia atrás)
 function planeLocal(x,y,z){const e=plane.userData.ext;e.updateMatrixWorld(true);return e.localToWorld(new V3(x,y,z))}
-function doorL1(){return planeLocal(-2.02,-.95,ZF(-13.25))}
+function doorL1(){return planeLocal(-2.02,-.95,ZF(-12.65))}
 function stairsTick(dt){const m=VEH&&VEH.stairs;if(!m)return;P.stairsT+=clamp(P.stairs-P.stairsT,-dt/12,dt/12);
  // escalera automática al estacionar en una posición remota con los motores apagados
  if(P.gate&&P.gate.remote&&!ACT.prop&&atGate()&&P.eng.every(e=>e===0)&&P.pbrk&&!P.stairsAuto&&!P.stairs){P.stairsAuto=true;P.stairs=1;toast('Llegan la escalera y el servicio de tierra',3000);if(!P.svc)P.svc=1}
@@ -2200,7 +2200,7 @@ function stair2World(){const F=planeFrame(),d=planeLocal(-2.02,-.95,stairs2Z()),
 const toLocal=(r,x,z)=>({x:(x-r.cx)*r.rx+(z-r.cz)*r.rz,z:-((x-r.cx)*r.dx+(z-r.cz)*r.dz)});
 const toWorld=(r,p)=>{const[x,z]=aptW(r,p.x,p.z);return{x,z}};
 const R2of=r=>RWY.find(q=>q.code===r.code&&!q.main&&q.kind==='intl2');
-function dockFor(gt,T){const off=18.8-(-T.Z(-18.8))*T.k,cgx=300+off,xpl=-2*T.k,zpl=T.Z(-13.25)*T.k;return{x:cgx-zpl+.2,z:gt.a+xpl-1.65,y:T.GH-.95*T.k+1.5,off}}
+function dockFor(gt,T){const off=18.8-(-T.Z(-18.8))*T.k,cgx=300+off,xpl=-2*T.k,zpl=T.Z(-12.65)*T.k;return{x:cgx-zpl+.2,z:gt.a+xpl-1.65,y:T.GH-.95*T.k+1.5,off}}
 
 /* --- ruta de rodaje en coordenadas locales de la pista principal --- */
 function taxiPath(r,from0,dest){let from=from0;if(r.kind==='aerodrome')return aeroPath(r,from0,dest);if(r.kind==='hub')return hubPath(r,from0,dest);
@@ -2396,17 +2396,17 @@ const PAX_SIT=mergeGeos([tC(.17,.15,.6,0,.78,.04),tS(.11,0,1.2,.02),tB(.13,.12,.
 const SEAT=mergeGeos([tB(.46,.12,.48,0,.42,0),tB(.46,.66,.1,0,.76,.24),tB(.05,.2,.46,-.24,.58,0),tB(.05,.2,.46,.24,.58,0),tB(.36,.36,.08,0,.2,.05)]);
 const SHIRTS=[0x2f6fb3,0xc0392b,0x27ae60,0xf1c40f,0x8e44ad,0x34495e,0xe67e22,0xecf0f1,0x16a085,0x7f8c8d,0xd35400,0x1abc9c];
 
-function cabinLayout(T){const u=1/T.k,rows=[],door=[[T.Z(-13.65),T.Z(-12.85)],[T.Z(11.5),T.Z(12.3)],...T.extraDoors];
+function cabinLayout(T){const u=1/T.k,rows=[],door=[[T.Z(-13.05),T.Z(-12.25)],[T.Z(11.5),T.Z(12.3)],...T.extraDoors];
  // 3-3-3 en el A350 y el A330; 3-3-3 también en el MD-11 (con más ancho)
  const cols=T.key==='md11'?[-2.45,-1.95,-1.0,-.5,0,.5,1.0,1.95,2.45]:T.key==='a350'?[-2.36,-1.86,-1.36,-.5,0,.5,1.36,1.86,2.36]:T.key==='a330'?[-2.2,-1.72,-1.24,-.46,0,.46,1.24,1.72,2.2]:[-1.55,-1.05,-.55,.55,1.05,1.55];const aisles=T.key==='md11'?[-1.47,1.47]:T.key==='a350'?[-.93,.93]:T.key==='a330'?[-.85,.85]:[0];
- const pitch=.81*u;let z=T.Z(-12.85)+1.2*u;const zEnd=T.Z(10.6);
+ const pitch=.81*u;let z=T.Z(-12.25)+1.2*u;const zEnd=T.Z(10.6);
  while(z<zEnd){if(door.some(([a,b])=>z>a-.9*u&&z<b+.9*u)){z+=pitch;continue}rows.push(z);z+=pitch}
  const seats=[];rows.forEach((rz,i)=>cols.forEach((cx,j)=>seats.push({x:cx*u,z:rz,row:i,col:j,aisle:aisles.reduce((b,a)=>Math.abs(a-cx)<Math.abs(b-cx)?a:b)*u})));
- return{u,rows,cols,aisles:aisles.map(a=>a*u),seats,floor:-.95,doorZ:(T.Z(-13.65)+T.Z(-12.85))/2}}
+ return{u,rows,cols,aisles:aisles.map(a=>a*u),seats,floor:-.95,doorZ:(T.Z(-13.05)+T.Z(-12.25))/2}}
 
 function cabinAlpha(T){const W=2048,H=512,c=document.createElement('canvas');c.width=W;c.height=H;const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,W,H);
  const pz=z=>(z+T.L/2)/T.L*W,mpx=W/T.L,py=th=>th/(2*Math.PI)*H,pyS=(s,y,side)=>py(yToTh(s,y,side));
- const zA=T.Z(-11.4),zB=T.Z(11.1),doorsZ=[[T.Z(-13.65),T.Z(-12.85)],[T.Z(11.5),T.Z(12.3)],...T.extraDoors];g.fillStyle='#000';
+ const zA=T.Z(-11.4),zB=T.Z(11.1),doorsZ=[[T.Z(-13.05),T.Z(-12.25)],[T.Z(11.5),T.Z(12.3)],...T.extraDoors];g.fillStyle='#000';
  for(const side of[1,-1]){const wh=T.winH||[.17,.5],y0=pyS(10,wh[1],side),y1=pyS(10,wh[0],side),t=Math.min(y0,y1),h=Math.abs(y1-y0),w=(T.winW||.23)*mpx;
   for(let z=zA;z<zB;z+=.533){if(doorsZ.some(([a,b])=>z>a-.3&&z<b+.3))continue;g.fillRect(pz(z)-w/2,t,w,h)}}
  const t=new THREE.CanvasTexture(c);return t}
@@ -2950,7 +2950,11 @@ function marshalTick(dt){if(!running)return;if(!MSH)MSH=makeMarshal();const M=MS
 <script>
 /* ---------- radio NAV (ILS) ---------- */
 const NAVR={f:''};
-ENDS.forEach((e,i)=>{e.freq=e.r.visual?null:(108.1+i*.2).toFixed(2);e.ident='I'+e.r.code.slice(2)+(e.r.main?'':'2')+(e.e?'B':'A')});
+// frecuencias ILS: se mantienen las de siempre y los aeropuertos nuevos reciben una libre dentro de la banda (108.10 – 111.95)
+const ILS_FREE=[];for(let m=108;m<=111;m++)for(const d of[.15,.35,.55,.75,.95])ILS_FREE.push((m+d).toFixed(2));
+ENDS.forEach((e,i)=>{let f=(108.1+i*.2);e.freq=e.r.visual?null:f<=111.95?f.toFixed(2):null;});
+ENDS.forEach((e,i)=>{if(!e.r.visual&&!e.freq){const used=new Set(ENDS.map(x=>x.freq));e.freq=ILS_FREE.find(f=>!used.has(f))||null}
+ e.ident='I'+e.r.code.slice(2)+(e.r.main?'':'2')+(e.e?'B':'A')});
 const ilsByFreq=f=>f?ENDS.find(e=>e.freq===f):null;
 function ilsUI(){const s=$('#ilscur');if(!s)return;const e=ilsByFreq(NAVR.f);s.textContent=NAVR.f?NAVR.f+(e?' · '+e.ident+' ('+e.r.code+' '+e.name+')':' · sin señal'):'sin sintonizar';s.style.color=e?'#ff7ef0':'#9aa6b2'}
 function tuneILS(s,who){const v=parseFloat(String(s).replace(',','.'));if(!(v>=108&&v<=111.95)){toast('Frecuencia ILS inválida (108.10 – 111.95)',2200);return false}
@@ -3806,7 +3810,8 @@ function thunderSound(d){if(typeof AC==='undefined'||!AC||muted)return;const nea
 function stormTick(dt){if(!STM.bolt)return;stormCockpit();STM.t+=dt;
  const[s,d]=stormNear();
  // rayos: cuanto más cerca de la tormenta, más seguidos
- if(s&&d<26000){STM.next-=dt;if(STM.next<=0){stormBolt(s);STM.next=(d<2000?2.5:6)+Math.random()*(d<2000?5:12)}}
+ // rayos y truenos sólo muy cerca de la tormenta o adentro
+ if(s&&d<1500){STM.next-=dt;if(STM.next<=0){stormBolt(s);STM.next=(d<0?2.5:5)+Math.random()*(d<0?5:9)}}
  if(STM.boltT>0){STM.boltT-=dt;const on=STM.boltT>0&&(STM.boltT>.12||STM.boltT<.06);STM.bolt.visible=STM.bolt2.visible=on}else{STM.bolt.visible=STM.bolt2.visible=false}
  if(STM.flash>0){STM.flash=Math.max(0,STM.flash-dt*5)}
  // el fogonazo usa una luz propia (antes se sumaba a la luz del cielo y, al cambiar la hora, podía quedar en negativo y poner todo negro)
@@ -3854,6 +3859,9 @@ function ccCmd(k){if(!running)return;SND.click&&SND.click();
  else if(k==='turb'){pilotSay('Tripulación, tomen asiento, viene turbulencia.');LIGHTS.signs=true;if(typeof syncPanel==='function')syncPanel();ccLater(2,()=>{ccPA('Señoras y señores, estamos atravesando una zona de turbulencia. Por favor, vuelvan a sus asientos y abróchense el cinturón.');ccSay('Recibido, capitán, la tripulación se sienta.')})}
  else if(k==='welcome'){pilotSay('Tripulación, den el anuncio de bienvenida, por favor.');const h=TIME.h,sal=h<12?'Buenos días':h<20?'Buenas tardes':'Buenas noches',dst=ROUTE&&aptByCode(ROUTE.to)?' con destino a '+aptByCode(ROUTE.to).name:'';ccLater(2,()=>ccPA(`${sal}, señoras y señores. En nombre del capitán y de toda la tripulación, les damos la bienvenida a bordo de este vuelo${dst}. Por favor, guarden su equipaje de mano en los compartimentos superiores y tomen asiento. Muchas gracias.`))}
  else if(k==='safety'){pilotSay('Tripulación, den las instrucciones de seguridad.');ccLater(2,()=>ccPA('Señoras y señores, les pedimos su atención para las instrucciones de seguridad. Para abrocharse el cinturón, introduzcan la hebilla y ajústenlo. Este avión tiene salidas de emergencia adelante, sobre las alas y atrás, señalizadas con luces en el piso. Si la cabina pierde presión, caerán máscaras de oxígeno: colóquense la suya antes de ayudar a otros. El chaleco salvavidas está debajo de su asiento. Gracias por su atención.'))}
+ else if(k==='fl100'){const up=SNAP&&SNAP.vs>0;pilotSay('Tripulación, pasando diez mil pies.');
+  ccLater(2,()=>up?ccPA('Señoras y señores, acabamos de pasar los diez mil pies. Ya pueden usar sus dispositivos electrónicos en modo avión. En unos minutos comenzamos con el servicio a bordo.'):ccPA('Señoras y señores, estamos pasando los diez mil pies y comenzamos la aproximación final. Por favor, guarden sus dispositivos grandes, enderecen el respaldo y abróchense el cinturón.'));
+  ccLater(5,()=>ccSay(up?'Recibido, capitán, comenzamos el servicio.':'Recibido, capitán, preparamos la cabina para el aterrizaje.'))}
  else if(k==='status'){pilotSay('Tripulación, ¿cómo está la cabina?');ccLater(3,()=>ccSay((CC.armed?'Puertas en automático. ':'Puertas en manual. ')+(P.onGround?(CC.secTO?'Cabina asegurada para el despegue.':'Todavía preparando la cabina.'):(CC.secLDG?'Cabina lista para el aterrizaje.':'Todo tranquilo en la cabina, capitán.'))))}
  ccSync()}
 function ccTick(dt){if(!running||P.crashed)return;
@@ -3872,7 +3880,7 @@ function ccTick(dt){if(!running||P.crashed)return;
 /* --- botones en la pestaña Radio --- */
 function ccUI(){const rt=$('#t_radio');if(!rt||$('#ccrow'))return;const d=document.createElement('div');d.id='ccrow';d.style.cssText='display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:10px';
  d.innerHTML=`<b style="color:#7fe0c5;flex:0 0 100%">Tripulación de cabina <span id="ccst" style="color:#8fa3b8;font-weight:400;font-size:12px;margin-left:6px"></span></b>
- <button data-cc="arm">Puertas en automático</button><button data-cc="disarm">Puertas en manual</button><button data-cc="to">Preparar despegue</button><button data-cc="ldg">Preparar aterrizaje</button><button data-cc="welcome">Anuncio de bienvenida</button><button data-cc="safety">Instrucciones de seguridad</button><button data-cc="turb">Turbulencia: siéntense</button><button data-cc="status">¿Cómo está la cabina?</button>`;
+ <button data-cc="arm">Puertas en automático</button><button data-cc="disarm">Puertas en manual</button><button data-cc="to">Preparar despegue</button><button data-cc="ldg">Preparar aterrizaje</button><button data-cc="welcome">Anuncio de bienvenida</button><button data-cc="safety">Instrucciones de seguridad</button><button data-cc="fl100">Pasando 10.000 ft</button><button data-cc="turb">Turbulencia: siéntense</button><button data-cc="status">¿Cómo está la cabina?</button>`;
  const after=$('#msgrow')||rt.firstChild;after.after(d);d.addEventListener('click',e=>{const b=e.target.closest('[data-cc]');if(b)ccCmd(b.dataset.cc)});ccSync()}
 function ccSync(){const s=$('#ccst');if(s)s.textContent=(CC.armed?'Puertas: AUTO':'Puertas: MANUAL')+' · '+(CC.secTO?'lista para despegar':'')+(CC.secLDG?' lista para aterrizar':'')}
 setInterval(()=>{ccUI();if(typeof voxTick==='function')voxTick()},1000);
@@ -3932,6 +3940,7 @@ function voxHandle(raw){const t=vxNorm(raw);voxBubble('🎙 «'+raw.trim()+'»',
  // embarque y desembarque (se lo podés decir a cualquiera)
  const board=()=>{if(!/(embarque|embarcar|abordaje|que suban|desembar|que bajen)/.test(t))return false;const dn=/(desembar|que bajen)/.test(t);if(P.onGround&&!P.eng.some(e=>e>0))setTimeout(()=>ccSay(dn?'Comenzamos el desembarque, capitán.':'Comenzamos el embarque, capitán.'),1500);boardingStart(dn?-1:1);return true};
  const cabin=()=>{if(board())return true;
+  if(/(diez mil|10000|10 000|10\.000|nivel cien|fl ?100)/.test(t))return ccCmd('fl100'),true;
   if(/(bienvenida)/.test(t))return ccCmd('welcome'),true;if(/(seguridad|demostracion|salidas de emergencia)/.test(t))return ccCmd('safety'),true;
   if(/anuncio/.test(t)&&!/(cinturon|turbulencia|despeg|aterriz)/.test(t))return ccCmd('welcome'),true;
   if(/(automatico|armad|armar)/.test(t)&&/puerta/.test(t))return ccCmd('arm'),true;if(/(manual|desarm)/.test(t))return ccCmd('disarm'),true;
@@ -3956,6 +3965,7 @@ function voxHandle(raw){const t=vxNorm(raw);voxBubble('🎙 «'+raw.trim()+'»',
   if(/(spoilers?|aerofrenos?)\s*(armad|armar)/.test(t)){P.sbArm=true;ack('Spoilers armados.');return true}
   return false};
  if(/(lista|checklist|chequeo)/.test(t)&&who!=='tower'){runList();return}
+ if(who!=='tower'&&/(diez mil|10000|10 000|10\.000)/.test(t)&&!/(ascenso|descenso|subir|bajar|ascendiendo|descendiendo|nivel)/.test(t)){ccCmd('fl100');return}
  let ok=false;
  if(who==='tower')ok=tower();else if(who==='cabin')ok=cabin();else if(who==='pilot')ok=pilot();
  else if(/(prepar|puertas)/.test(t))ok=cabin()||pilot()||tower();else ok=pilot()||tower()||cabin();
