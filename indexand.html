@@ -33,6 +33,8 @@ body.replaying #hud,body.replaying #fcu,body.replaying #fcushow,body.replaying #
 .ilsrow{display:flex;align-items:center;gap:6px;margin-top:8px;font-size:13px;color:#ff7ef0}.ilsrow input{width:70px;background:#0b0f14;color:#fff;border:1px solid #3a4654;border-radius:6px;padding:5px;font:inherit}.ilsrow button{padding:5px 8px}#ilscur{font-size:11px;color:#9aa6b2}
 body.pc12 #panel [data-g=apu],body.pc12 #panel [data-g=e2],body.pc12 #panel [data-g=e3],body.pc12 #panel [data-g=mode]{display:none!important}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+body.winview #hud,body.winview #fcu,body.winview #fcushow,body.winview #ovhd{display:none!important}
+#winfr{position:fixed;inset:0;pointer-events:none;z-index:2}#winfr::before{content:"";position:absolute;left:50%;top:47%;width:min(52vh,48vw);height:min(70vh,64vw);transform:translate(-50%,-50%);border-radius:44%/32%;box-shadow:0 0 0 18px #c9c4b9,0 0 0 26px #a9a398,0 0 0 300vmax #e4dfd5,inset 0 0 40px rgba(0,0,0,.45)}#winfr::after{content:"";position:absolute;left:50%;top:47%;width:min(52vh,48vw);height:min(70vh,64vw);transform:translate(-50%,-50%);border-radius:44%/32%;background:linear-gradient(160deg,rgba(255,255,255,.08),transparent 40%)}
 </style>
 </head>
 <body>
@@ -114,6 +116,7 @@ kbd{font:10px "B612 Mono";color:var(--cy);float:right;margin-top:2px}
 <div id="mcdu" hidden></div>
 <div id="help" hidden><b>W/S ↑↓</b> nariz · <b>A/D ←→</b> alabeo · <b>Q/E</b> timón/rueda<br><b>Shift izq.</b> más potencia · <b>Ctrl izq.</b> menos · <b>T</b> TOGA · <b>I</b> ralentí<br><b>F</b> ciclo de flaps · <b>V</b> subir un punto · <b>G</b> tren · <b>B</b> frenos · <b>R</b> reversas<br><b>.</b> freno de estacionamiento · <b>Espacio</b> spoilers · <b>L</b> luces de aterrizaje<br><b>Z</b> piloto automático · <b>X</b> A/THR · <b>Enter</b> silenciar alarma<br><b>U</b> MCDU · <b>M</b> mapa de ruta · <b>O</b> panel · <b>J</b> manga · <b>Y</b> pushback<br><b>C</b> cámara · <b>1-5</b> vistas de cabina · <b>Tab</b> instrumentos 2D · <b>PgUp/PgDn</b> escala ND<br><b>8</b> radio · <b>,</b> listas · <b>9</b> ocultar panel AP · <b>6</b> tripulación IA · <b>0</b> mapa del aeropuerto<br><b>K</b> sonido · <b>P</b> pausa · <b>N</b> reiniciar · <b>Esc</b> menú</div>
 
+<div id="winfr" hidden></div>
 <div id="menu" class="ov" hidden>
  <div class="card">
   <h1>SANTI <span>FS26</span></h1>
@@ -3157,6 +3160,8 @@ function flexTick(dt){if(!FLEX.u||!plane||!FLEX.ext)return;const T=FLEX.T,F=FLEX
  // carga del ala: sustentación / peso (en vuelo ~ factor de carga). En tierra, el peso las hace colgar un poco
  const L=clamp(P.liftN||0,-1,3.2),tgt=F.tip*L-.2*F.tip*clamp(1-L,0,1);
  const wy=P.wind?P.wind.y:0,kick=clamp((wy-FLEX.wyPrev)*F.tip*.25,-.6,.6);FLEX.wyPrev=wy;FLEX.v+=kick;
+ // turbulencia de tormenta: sacudones que hacen rebotar las alas
+ if(P.inStorm){const tb=P.turb||0;FLEX.v+=clamp((tb-(FLEX.tbPrev||0))*F.tip*1.6,-.8,.8)+(Math.random()-.5)*F.tip*.25;FLEX.tbPrev=tb}else FLEX.tbPrev=0;
  const n=Math.max(1,Math.ceil(dt/.008)),h=dt/n;for(let i=0;i<n;i++){FLEX.v+=(w*w*(tgt-FLEX.d)-2*z*w*FLEX.v)*h;FLEX.d+=FLEX.v*h}
  FLEX.d=clamp(FLEX.d,-.5*F.tip,2.2*F.tip);const m=FLEX.d/T.k;FLEX.u.uFlex.value=m;
  plane.updateMatrixWorld(true);FLEX.u.uAc.value.copy(FLEX.ext.matrixWorld);FLEX.u.uAcInv.value.copy(FLEX.ext.matrixWorld).invert();
@@ -3699,8 +3704,9 @@ setInterval(()=>{msgUI();msgTick()},1000);
 'use strict';
 /* ===== joystick de PC (el de Flight Simulator, con los drivers de Windows) =====
  Eje X: alabeo · Eje Y: cabeceo · Rotación Z: timón · Eje Z: acelerador · Botón 1: freno (B) · Botón 2: cámara (C)
+ POV (sombrerito): mueve la cámara.
  Cada eje se puede reasignar o invertir en Ajustes → Joystick. Todas las teclas siguen funcionando. */
-const JOY_DEF={roll:0,pitch:1,rud:5,thr:2,invRoll:false,invPitch:false,invRud:false,invThr:false,brake:0,cam:1};
+const JOY_DEF={roll:0,pitch:1,rud:5,thr:2,invRoll:false,invPitch:false,invRud:false,invThr:false,brake:0,cam:1,pov:-1,ptt:-1};
 const JOY=(()=>{const o=Object.assign({},JOY_DEF);try{Object.assign(o,JSON.parse(localStorage.getItem('santifs26_joy')||'{}'))}catch(e){}return o})();
 const JS={prev:[],thrLast:null,id:'',auto:false,det:null};
 function joySave(){try{localStorage.setItem('santifs26_joy',JSON.stringify(JOY))}catch(e){}}
@@ -3713,10 +3719,22 @@ function joyFlight(gp,dt){
  if(r)inp.rin=r;if(p)inp.pin=p;if(y)inp.rud=y;
  // acelerador: palanca absoluta (adelante = potencia máxima); sólo manda cuando la movés, así el teclado y el A/THR siguen andando
  let t=gp.axes[JOY.thr];if(t!==undefined&&!isNaN(t)){if(JOY.invThr)t=-t;const th=clamp((1-t)/2,0,1);if(JS.thrLast===null||Math.abs(th-JS.thrLast)>.012){if(JS.thrLast!==null){if(AP.athr&&!P.onGround&&Math.abs(th-JS.thrLast)>.05){AP.athr=false;SND.chime();toast('A/THR OFF (moviste el acelerador)',1500)}P.thr=th}JS.thrLast=th}}
+ joyPov(gp,dt);
  const b=i=>gp.buttons[i]?gp.buttons[i].value:0,pr=i=>b(i)>.5&&!(JS.prev[i]>.5);
  if(b(JOY.brake)>.5)P.brake=true;
  if(pr(JOY.cam))onKey({code:'KeyC',key:'c'});
+ // botón para hablar por radio (micrófono)
+ if(JOY.ptt>=0&&typeof voxStart==='function'){const on=b(JOY.ptt)>.5,was=JS.prev[JOY.ptt]>.5;if(on&&!was)voxStart();if(!on&&was)voxStop()}
  JS.prev=gp.buttons.map(x=>x.value)}
+
+// POV: Windows lo informa como un eje con 8 posiciones (-1 = arriba … 1 = arriba-izq.) y un valor > 1 cuando está suelto
+const POV_DIR=[[0,1],[1,1],[1,0],[1,-1],[0,-1],[-1,-1],[-1,0],[-1,1]];
+function joyPovAxis(gp){if(JOY.pov>=0)return JOY.pov;if(JS.povAx!==undefined&&JS.povAx>=0)return JS.povAx;const i=gp.axes.findIndex(v=>Math.abs(v)>1.05);if(i>=0)JS.povAx=i;return i}
+function joyPovDir(gp){const i=joyPovAxis(gp);if(i<0)return null;const v=gp.axes[i];if(v===undefined||Math.abs(v)>1.05)return null;return POV_DIR[((Math.round((v+1)*3.5))%8+8)%8]}
+function joyPov(gp,dt){const d=joyPovDir(gp);if(!d)return;const hx=d[0],hy=d[1],rY=1.6*dt,rP=1.1*dt;
+ if(camMode===0){camMode=2;if(SNAP){orb.y=-SNAP.hdg+Math.PI;orb.p=.2}}
+ if(camMode===1||camMode>=4){look.y=clamp(look.y-hx*rY,-3.1,3.1);look.p=clamp(look.p+hy*rP,-1.2,1.3)}
+ else if(camMode===2){orb.y-=hx*rY;orb.p=clamp(orb.p-hy*rP,-.2,1.4)}}
 
 /* --- Ajustes → Joystick: ver los ejes en vivo, asignarlos moviendo la palanca, invertirlos --- */
 const JOY_ROWS=[['roll','Alabeo (eje X)','invRoll'],['pitch','Cabeceo (eje Y)','invPitch'],['rud','Timón (rotación Z)','invRud'],['thr','Acelerador (eje Z)','invThr']];
@@ -3727,7 +3745,7 @@ function joyUI(){if(window.MOBILE)return;const box=$('#gfxbox');if(!box||$('#joy
    <div style="height:8px;border-radius:4px;background:rgba(255,255,255,.1);position:relative;overflow:hidden"><i id="joybar_${k}" style="position:absolute;top:0;bottom:0;left:50%;width:0;background:linear-gradient(90deg,#5b8cff,#ff5fa8)"></i></div>
    <label style="font-size:12px;display:flex;gap:4px;align-items:center"><input type="checkbox" data-inv="${inv}">invertir</label><button data-det="${k}" style="font-size:12px">Detectar</button></div>`).join('')+
   `<div style="display:flex;gap:14px;flex-wrap:wrap;margin-top:8px;font-size:13px"><label>Freno (B) botón <select data-btn="brake">${Array.from({length:16},(_,i)=>`<option value="${i}">${i+1}</option>`).join('')}</select></label>
-   <label>Cámara (C) botón <select data-btn="cam">${Array.from({length:16},(_,i)=>`<option value="${i}">${i+1}</option>`).join('')}</select></label><button id="joyreset" style="font-size:12px">Valores de fábrica</button></div><div id="joybtns" style="font-size:12px;color:#8fa3b8;margin-top:6px"></div>`;
+   <label>Cámara (C) botón <select data-btn="cam">${Array.from({length:16},(_,i)=>`<option value="${i}">${i+1}</option>`).join('')}</select></label><label>Hablar (micrófono) botón <select data-btn="ptt"><option value="-1">Ninguno</option>${Array.from({length:16},(_,i)=>`<option value="${i}">${i+1}</option>`).join('')}</select></label><label>Cámara (POV) eje <select data-joy="pov"><option value="-1">Automático</option>${opt(12)}</select></label><button id="joyreset" style="font-size:12px">Valores de fábrica</button></div><div id="joybtns" style="font-size:12px;color:#8fa3b8;margin-top:6px"></div>`;
  box.appendChild(d);
  const sync=()=>{d.querySelectorAll('[data-joy]').forEach(s=>s.value=JOY[s.dataset.joy]);d.querySelectorAll('[data-inv]').forEach(c=>c.checked=!!JOY[c.dataset.inv]);d.querySelectorAll('[data-btn]').forEach(s=>s.value=JOY[s.dataset.btn])};sync();
  d.addEventListener('change',e=>{const t=e.target;if(t.dataset.joy)JOY[t.dataset.joy]=+t.value;else if(t.dataset.inv)JOY[t.dataset.inv]=t.checked;else if(t.dataset.btn)JOY[t.dataset.btn]=+t.value;else return;JS.thrLast=null;joySave()});
@@ -3738,9 +3756,182 @@ function joyUI(){if(window.MOBILE)return;const box=$('#gfxbox');if(!box||$('#joy
  setInterval(()=>{if(!d.offsetParent)return;const gp=joyPad();if(!gp){$('#joyst').textContent='Joystick: no detectado (mové la palanca o apretá un botón).';return}
   $('#joyst').textContent='Conectado: '+gp.id.slice(0,60)+' · '+gp.axes.length+' ejes, '+gp.buttons.length+' botones';
   for(const[k,,inv]of JOY_ROWS){let v=gp.axes[JOY[k]]||0;if(JOY[inv])v=-v;const bar=$('#joybar_'+k);if(bar){bar.style.left=(v<0?50+v*50:50)+'%';bar.style.width=Math.abs(v)*50+'%'}}
-  const on=gp.buttons.map((x,i)=>x.value>.5?i+1:0).filter(Boolean);$('#joybtns').textContent='Botones apretados: '+(on.length?on.join(', '):'ninguno');
+  const on=gp.buttons.map((x,i)=>x.value>.5?i+1:0).filter(Boolean),pd=joyPovDir(gp),pn=['arriba','arriba-der.','derecha','abajo-der.','abajo','abajo-izq.','izquierda','arriba-izq.'];$('#joybtns').textContent='Botones apretados: '+(on.length?on.join(', '):'ninguno')+' · POV: '+(pd?pn[POV_DIR.indexOf(pd)]:(joyPovAxis(gp)>=0?'suelto (eje '+joyPovAxis(gp)+')':'no detectado'));
   if(JS.det){let best=-1,bv=.35;gp.axes.forEach((v,i)=>{const dv=Math.abs(v-(JS.det.base[i]||0));if(dv>bv){bv=dv;best=i}});
    if(best>=0){JOY[JS.det.k]=best;joySave();JS.det.b.textContent='Detectar';JS.det=null;JS.thrLast=null;sync()}else if(performance.now()-JS.det.t>6000){JS.det.b.textContent='Detectar';JS.det=null}}},100)}
+
+</script>
+<script>
+'use strict';
+/* ===== tormentas: rayos con trueno, lluvia en el parabrisas con limpiaparabrisas, turbulencia que sacude la cabina y las alas ===== */
+const STM={t:0,next:4,bolt:null,flash:0,thunder:[],rain:0,wiper:false,wa:0,wdir:1,canvas:null,tex:null,plane:null,drops:[],shake:new V3(),lastUpd:0};
+
+function stormInit(){
+ // rayo: una línea quebrada que se rehace en cada descarga
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(new Float32Array(60*3),3));
+ STM.bolt=new THREE.Line(g,new THREE.LineBasicMaterial({color:0xeef4ff,fog:false,transparent:true}));STM.bolt.frustumCulled=false;STM.bolt.visible=false;scene.add(STM.bolt);
+ const g2=g.clone();STM.bolt2=new THREE.Line(g2,new THREE.LineBasicMaterial({color:0x9fb8ff,fog:false,transparent:true,opacity:.5}));STM.bolt2.frustumCulled=false;STM.bolt2.visible=false;scene.add(STM.bolt2);
+ // gotas sobre el parabrisas (una textura dibujada en un canvas, pegada al vidrio de la cabina)
+ const c=document.createElement('canvas');c.width=512;c.height=200;STM.canvas=c;STM.ctx=c.getContext('2d');STM.tex=new THREE.CanvasTexture(c);
+ STM.glass=new THREE.MeshBasicMaterial({map:STM.tex,transparent:true,depthWrite:false,opacity:.95});
+ setTimeout(()=>{const g=document.querySelector('#t_luces .grid');if(g&&!$('#wipbtn')){const b=document.createElement('button');b.id='wipbtn';b.textContent='Limpiaparabrisas';b.onclick=()=>wiperToggle();g.appendChild(b)}},0)}
+function stormCockpit(){// se cuelga del grupo de la cabina 3D del avión actual
+ if(!CK||!CK.g||STM.ckg===CK.g)return;STM.ckg=CK.g;if(ACT&&ACT.single){STM.plane=null;return}
+ const p=new THREE.Mesh(new THREE.PlaneGeometry(2.7,.95),STM.glass);p.position.set(0,.93,-17.13);p.rotation.x=1.11;p.renderOrder=5;CK.g.add(p);STM.plane=p}
+
+function stormNear(){let best=null,bd=1e9;for(const s of STORMS){const d=Math.hypot(camera.position.x-s.x,camera.position.z-s.z)-s.r;if(d<bd){bd=d;best=s}}return[best,bd]}
+function stormBolt(s){const pa=STM.bolt.geometry.attributes.position,a=pa.array,ang=Math.random()*6.28,rr=Math.random()*s.r*.6,x0=s.x+Math.cos(ang)*rr,z0=s.z+Math.sin(ang)*rr,yTop=1800+Math.random()*1500,yb=gAt(x0,z0);
+ let x=x0,z=z0;for(let i=0;i<60;i++){const y=lerp(yTop,yb,i/59);x+=(Math.random()-.5)*160;z+=(Math.random()-.5)*160;a[i*3]=x;a[i*3+1]=y;a[i*3+2]=z}pa.needsUpdate=true;
+ const b2=STM.bolt2.geometry.attributes.position;b2.array.set(a);for(let i=0;i<60;i++){b2.array[i*3]+=6;b2.array[i*3+2]+=6}b2.needsUpdate=true;
+ STM.bolt.visible=STM.bolt2.visible=true;STM.boltT=.18;STM.flash=1;
+ const d=Math.hypot(camera.position.x-x,camera.position.z-z);if(d<30000)STM.thunder.push({t:d/343,d})}
+function thunderSound(d){if(typeof AC==='undefined'||!AC||muted)return;const near=d<3000,dur=near?3.2:4.5,t=AC.currentTime,n=Math.floor(AC.sampleRate*dur),b=AC.createBuffer(1,n,AC.sampleRate),x=b.getChannelData(0);
+ let v=0;for(let i=0;i<n;i++){v=v*.985+(Math.random()*2-1)*.15;x[i]=v*(1+Math.sin(i/AC.sampleRate*7)*.4)}
+ const s=AC.createBufferSource(),f=AC.createBiquadFilter(),g=AC.createGain(),vol=clamp(1.4-d/22000,.12,1)*(camMode===1||camMode===4?.6:1);s.buffer=b;f.type='lowpass';f.frequency.value=near?900:320;
+ g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol*(near?1.2:.8),t+(near?.03:.4));g.gain.exponentialRampToValueAtTime(.001,t+dur);s.connect(f);f.connect(g);g.connect(AC.destination);s.start(t)}
+
+function stormTick(dt){if(!STM.bolt)return;stormCockpit();STM.t+=dt;
+ const[s,d]=stormNear();
+ // rayos: cuanto más cerca de la tormenta, más seguidos
+ if(s&&d<26000){STM.next-=dt;if(STM.next<=0){stormBolt(s);STM.next=(d<2000?2.5:6)+Math.random()*(d<2000?5:12)}}
+ if(STM.boltT>0){STM.boltT-=dt;const on=STM.boltT>0&&(STM.boltT>.12||STM.boltT<.06);STM.bolt.visible=STM.bolt2.visible=on}else{STM.bolt.visible=STM.bolt2.visible=false}
+ if(STM.flash>0){STM.flash=Math.max(0,STM.flash-dt*5)}
+ hemi.intensity-=STM.add||0;STM.add=STM.flash*1.6;hemi.intensity+=STM.add;
+ for(let i=STM.thunder.length-1;i>=0;i--){const q=STM.thunder[i];q.t-=dt;if(q.t<=0){thunderSound(q.d);STM.thunder.splice(i,1)}}
+ // lluvia: debajo de la tormenta (y un poco alrededor)
+ const y=P.pos?P.pos.y:0,rain=s&&d<s.r*.25&&s.top>y?1:s&&d<s.r*.6?.4:0;STM.rain+=(rain-STM.rain)*Math.min(1,dt*.8);
+ stormGlass(dt);
+ // la cabina se sacude con la turbulencia
+ const k=P.inStorm?Math.abs(P.turb||0):0;STM.shake.set((Math.random()-.5)*k*.05,(Math.random()-.5)*k*.08,0)}
+function stormGlass(dt){if(!STM.plane)return;STM.plane.visible=camMode===1&&(STM.rain>.02||STM.drops.length>0);if(!STM.plane.visible)return;
+ const g=STM.ctx,W=512,H=200,spd=SNAP?SNAP.ias||0:0;
+ // nuevas gotas (en vuelo rápido se corren para arriba por el viento)
+ const n=Math.floor(STM.rain*dt*260+(Math.random()<STM.rain*dt*260%1?1:0));for(let i=0;i<n&&STM.drops.length<900;i++)STM.drops.push({x:Math.random()*W,y:Math.random()*H,r:2.5+Math.random()*5,v:0});
+ for(const q of STM.drops){q.v=spd>60?-(spd/40):Math.max(q.v,q.r>6.5?14:0);q.y+=q.v*dt*(spd>60?6:1)}STM.drops=STM.drops.filter(q=>q.y>-5&&q.y<H+5);
+ // limpiaparabrisas: barren de 0 a 90° desde abajo, uno de cada lado
+ if(STM.wiper){STM.wa+=STM.wdir*dt*2.6;if(STM.wa>1.55){STM.wa=1.55;STM.wdir=-1}if(STM.wa<0){STM.wa=0;STM.wdir=1}}else STM.wa=Math.max(0,STM.wa-dt*2.6);
+ const piv=[[W*.27,H+6,1],[W*.73,H+6,-1]],L=H*1.05;
+ if(STM.wiper)STM.drops=STM.drops.filter(q=>{for(const[px,py,sd]of piv){const dx=(q.x-px)*sd,dy=py-q.y,dd=Math.hypot(dx,dy),ang=Math.atan2(dy,dx);if(dd<L&&Math.abs(ang-STM.wa)<.14)return false}return true});
+ if(performance.now()-STM.lastUpd<60)return;STM.lastUpd=performance.now();
+ g.clearRect(0,0,W,H);for(const q of STM.drops){const gr=g.createRadialGradient(q.x-q.r*.3,q.y-q.r*.3,0,q.x,q.y,q.r);gr.addColorStop(0,'rgba(255,255,255,.85)');gr.addColorStop(.5,'rgba(200,215,230,.35)');gr.addColorStop(.85,'rgba(40,50,60,.55)');gr.addColorStop(1,'rgba(40,50,60,0)');g.fillStyle=gr;g.beginPath();g.ellipse(q.x,q.y,q.r,q.r*(spd>60?.7:1.15),0,0,7);g.fill()}
+ g.strokeStyle='#15181c';g.lineWidth=5;g.lineCap='round';for(const[px,py,sd]of piv){const ex=px+Math.cos(STM.wa)*L*sd,ey=py-Math.sin(STM.wa)*L;g.beginPath();g.moveTo(px,py);g.lineTo(ex,ey);g.stroke()}
+ STM.tex.needsUpdate=true}
+function wiperToggle(on){STM.wiper=on===undefined?!STM.wiper:on;const wb=$('#wipbtn');if(wb)wb.classList.toggle('on',STM.wiper);toast(STM.wiper?'Limpiaparabrisas ENCENDIDO':'Limpiaparabrisas apagado',1400);if(typeof syncPanel==='function')syncPanel()}
+
+</script>
+<script>
+'use strict';
+/* ===== tripulación de cabina IA: puertas, cabina asegurada para despegue y aterrizaje, avisos a los pasajeros ===== */
+const CC={armed:false,secTO:false,secLDG:false,jobs:[],said:{},signs:null,wasAir:false,storm:false};
+let CCV=null;
+// voz de la tripulación (más aguda que la de la torre)
+function ccSpeak(text,pitch,rate){if(muted||!text)return;try{const s=speechSynthesis;if(!CCV){const vs=s.getVoices();CCV=vs.find(v=>/es-(AR|ES|MX|US)/.test(v.lang)&&/female|mujer|paulina|monica|helena|sabina|laura|elena/i.test(v.name))||vs.find(v=>v.lang.startsWith('es'))||null}
+ const u=new SpeechSynthesisUtterance(text);u.lang=CCV?CCV.lang:'es-AR';if(CCV)u.voice=CCV;u.pitch=pitch||1.25;u.rate=rate||1.05;s.speak(u)}catch(e){}}
+function ccSay(t){atcLog('Tripulación de cabina',t,'#7fe0c5');ccSpeak(t)}
+function ccPA(t){atcLog('Anuncio a los pasajeros',t,'#b9a6ff');ccSpeak(t,1.2,1)}
+function ccLater(sec,f){CC.jobs.push({t:sec,f})}
+function ccReset(){Object.assign(CC,{armed:false,secTO:false,secLDG:false,jobs:[],said:{},signs:null,wasAir:false,storm:false});ccSync()}
+function ccOnce(k){if(CC.said[k])return false;CC.said[k]=true;return true}
+function ccCmd(k){if(!running)return;SND.click&&SND.click();
+ if(k==='arm'){pilotSay('Tripulación, puertas en automático y verificación cruzada.');ccLater(4,()=>{CC.armed=true;ccSay('Puertas en automático, verificación cruzada completa.');ccSync()})}
+ else if(k==='disarm'){pilotSay('Tripulación, puertas en manual.');if(!P.onGround){ccLater(2,()=>ccSay('Capitán, estamos en vuelo: las puertas quedan en automático hasta llegar a la puerta.'));return}ccLater(4,()=>{CC.armed=false;ccSay('Puertas en manual, verificado.');ccSync()})}
+ else if(k==='to'){pilotSay('Tripulación, prepárense para el despegue.');ccLater(3,()=>{ccPA('Señoras y señores, en breves momentos vamos a despegar. Por favor, abróchense el cinturón, enderecen el respaldo del asiento y guarden la mesita.');ccLater(18,()=>{CC.secTO=true;ccSay('Capitán, cabina asegurada para el despegue.');ccSync()})})}
+ else if(k==='ldg'){pilotSay('Tripulación, prepárense para el aterrizaje.');ccLater(3,()=>{ccPA('Señoras y señores, estamos comenzando el descenso. Por favor, vuelvan a sus asientos, abróchense el cinturón y apaguen los dispositivos grandes.');ccLater(20,()=>{CC.secLDG=true;ccSay('Capitán, cabina lista para el aterrizaje.');ccSync()})})}
+ else if(k==='turb'){pilotSay('Tripulación, tomen asiento, viene turbulencia.');LIGHTS.signs=true;if(typeof syncPanel==='function')syncPanel();ccLater(2,()=>{ccPA('Señoras y señores, estamos atravesando una zona de turbulencia. Por favor, vuelvan a sus asientos y abróchense el cinturón.');ccSay('Recibido, capitán, la tripulación se sienta.')})}
+ else if(k==='status'){pilotSay('Tripulación, ¿cómo está la cabina?');ccLater(3,()=>ccSay((CC.armed?'Puertas en automático. ':'Puertas en manual. ')+(P.onGround?(CC.secTO?'Cabina asegurada para el despegue.':'Todavía preparando la cabina.'):(CC.secLDG?'Cabina lista para el aterrizaje.':'Todo tranquilo en la cabina, capitán.'))))}
+ ccSync()}
+function ccTick(dt){if(!running||P.crashed)return;
+ for(const j of CC.jobs.slice()){j.t-=dt;if(j.t<=0){CC.jobs.splice(CC.jobs.indexOf(j),1);j.f()}}
+ // señal de cinturones: aviso automático a los pasajeros
+ if(CC.signs===null)CC.signs=LIGHTS.signs;else if(LIGHTS.signs!==CC.signs){CC.signs=LIGHTS.signs;if(!CC.jobs.length)ccPA(LIGHTS.signs?'Señoras y señores, el capitán encendió la señal de abrocharse los cinturones. Por favor, permanezcan sentados.':'Señoras y señores, el capitán apagó la señal de cinturones. Pueden moverse por la cabina, pero les recomendamos mantener el cinturón abrochado mientras estén sentados.')}
+ // turbulencia de tormenta
+ if(P.inStorm&&!CC.storm){CC.storm=true;if(!CC.jobs.length)ccPA('Señoras y señores, estamos pasando por una zona de turbulencia. Por favor, permanezcan sentados con el cinturón abrochado.')}if(!P.inStorm)CC.storm=false;
+ const gs=P.vel?Math.hypot(P.vel.x,P.vel.z):0;
+ // carrera de despegue sin la cabina lista
+ if(P.onGround&&gs>35&&P.thr>.6&&!CC.secTO&&!CC.wasAir&&ccOnce('noTO')){toast('¡La cabina no estaba asegurada para el despegue!',2600);setTimeout(()=>ccSay('Capitán, despegamos sin la cabina asegurada, había gente parada.'),4000)}
+ if(!P.onGround&&SNAP&&SNAP.raft>300)CC.wasAir=true;
+ // aterrizaje
+ if(CC.wasAir&&P.onGround&&gs<20&&ccOnce('arr')){if(!CC.secLDG)setTimeout(()=>ccSay('Capitán, aterrizamos sin que la cabina estuviera lista.'),3000);
+  const n=nearestApt();setTimeout(()=>ccPA(`Señoras y señores, bienvenidos a ${n&&n.r?n.r.name:'destino'}. Por favor, permanezcan sentados con el cinturón abrochado hasta que se apague la señal de cinturones.`),6000)}}
+/* --- botones en la pestaña Radio --- */
+function ccUI(){const rt=$('#t_radio');if(!rt||$('#ccrow'))return;const d=document.createElement('div');d.id='ccrow';d.style.cssText='display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:10px';
+ d.innerHTML=`<b style="color:#7fe0c5;flex:0 0 100%">Tripulación de cabina <span id="ccst" style="color:#8fa3b8;font-weight:400;font-size:12px;margin-left:6px"></span></b>
+ <button data-cc="arm">Puertas en automático</button><button data-cc="disarm">Puertas en manual</button><button data-cc="to">Preparar despegue</button><button data-cc="ldg">Preparar aterrizaje</button><button data-cc="turb">Turbulencia: siéntense</button><button data-cc="status">¿Cómo está la cabina?</button>`;
+ const after=$('#msgrow')||rt.firstChild;after.after(d);d.addEventListener('click',e=>{const b=e.target.closest('[data-cc]');if(b)ccCmd(b.dataset.cc)});ccSync()}
+function ccSync(){const s=$('#ccst');if(s)s.textContent=(CC.armed?'Puertas: AUTO':'Puertas: MANUAL')+' · '+(CC.secTO?'lista para despegar':'')+(CC.secLDG?' lista para aterrizar':'')}
+setInterval(()=>{ccUI();if(typeof voxTick==='function')voxTick()},1000);
+
+</script>
+<script>
+'use strict';
+/* ===== hablar por micrófono con la torre, el copiloto/capitán IA y la tripulación de cabina =====
+ Mantené apretada la tecla º (la de al lado del 1), o el botón 🎙 de la pantalla, hablá con voz normal y soltá.
+ Usa el reconocimiento de voz del navegador (Chrome o Edge), en español. */
+const VOX={rec:null,on:false,ok:false,txt:'',btn:null,bub:null,hold:false};
+function voxInit(){const SR=window.SpeechRecognition||window.webkitSpeechRecognition;VOX.ok=!!SR;
+ const b=document.createElement('button');b.id='micbtn';b.title='Hablar por radio (mantené apretado, o la tecla º)';b.textContent='🎙';
+ b.style.cssText='position:fixed;right:14px;bottom:'+(window.MOBILE?'120px':'64px')+';z-index:6;width:54px;height:54px;border-radius:50%;border:1px solid rgba(255,255,255,.25);background:radial-gradient(circle at 35% 30%,#3a4a78,#141a2e);color:#fff;font-size:24px;cursor:pointer;box-shadow:0 6px 20px rgba(0,0,0,.4);transition:transform .15s,box-shadow .15s;display:none';
+ document.body.appendChild(b);VOX.btn=b;
+ const q=document.createElement('div');q.id='micbub';q.style.cssText='position:fixed;left:50%;bottom:90px;transform:translateX(-50%);z-index:6;max-width:70vw;padding:10px 16px;border-radius:14px;background:rgba(10,14,26,.85);border:1px solid rgba(160,130,255,.5);color:#e8eefc;font:15px Sora,system-ui,sans-serif;display:none;text-align:center';document.body.appendChild(q);VOX.bub=q;
+ const down=e=>{e.preventDefault();voxStart()},up=e=>{e.preventDefault();voxStop()};
+ b.addEventListener('pointerdown',down);b.addEventListener('pointerup',up);b.addEventListener('pointerleave',()=>{if(VOX.on)voxStop()});
+ addEventListener('keydown',e=>{if((e.code==='Backquote'||e.code==='IntlBackslash')&&!e.repeat&&running&&!e.target.closest('input,textarea,select')){e.preventDefault();voxStart()}},true);
+ addEventListener('keyup',e=>{if(e.code==='Backquote'||e.code==='IntlBackslash'){voxStop()}},true);
+ setTimeout(()=>{const k=document.querySelector('#nm_kb .keys');if(k&&!k.querySelector('.vxk')){const d=document.createElement('div');d.className='vxk';d.innerHTML='<span>Hablar por radio (micrófono)</span><kbd>º mantener</kbd>';k.prepend(d)}},500);
+ if(!SR)return;const r=new SR();r.lang='es-AR';r.interimResults=true;r.continuous=true;r.maxAlternatives=3;VOX.rec=r;
+ r.onresult=e=>{let fin='',tmp='';for(let i=e.resultIndex;i<e.results.length;i++){const x=e.results[i];if(x.isFinal)fin+=x[0].transcript;else tmp+=x[0].transcript}if(fin)VOX.txt+=' '+fin;voxBubble('🎙 '+(VOX.txt+' '+tmp).trim()+'…')};
+ r.onerror=e=>{if(e.error==='not-allowed'||e.error==='service-not-allowed'){voxBubble('No tengo permiso para usar el micrófono. Permitilo en el candado de la barra de direcciones.',4000);VOX.ok=false}else if(e.error==='no-speech')voxBubble('No te escuché, probá de nuevo.',1800);else if(e.error==='network')voxBubble('El reconocimiento de voz necesita internet.',3000)};
+ r.onend=()=>{if(VOX.on&&VOX.hold){try{r.start()}catch(x){}return}VOX.on=false;voxBtn(false);const t=VOX.txt.trim();VOX.txt='';if(t)voxHandle(t)}}
+function voxBubble(t,ms){const q=VOX.bub;if(!q)return;q.textContent=t;q.style.display='block';clearTimeout(VOX.bt);if(ms)VOX.bt=setTimeout(()=>q.style.display='none',ms)}
+function voxBtn(on){const b=VOX.btn;if(!b)return;b.style.transform=on?'scale(1.12)':'';b.style.boxShadow=on?'0 0 0 6px rgba(255,95,168,.35),0 0 30px rgba(160,110,255,.8)':'0 6px 20px rgba(0,0,0,.4)';b.style.background=on?'radial-gradient(circle at 35% 30%,#ff7ab8,#7a3cff)':'radial-gradient(circle at 35% 30%,#3a4a78,#141a2e)'}
+function voxStart(){if(VOX.on||!running)return;if(!VOX.rec){voxBubble('Tu navegador no reconoce voz: usá Chrome o Edge.',3000);return}VOX.txt='';VOX.on=true;VOX.hold=true;voxBtn(true);voxBubble('🎙 Te escucho…');SND.click&&SND.click();try{VOX.rec.start()}catch(e){}}
+function voxStop(){if(!VOX.on)return;VOX.hold=false;try{VOX.rec.stop()}catch(e){}}
+function voxTick(){if(VOX.btn)VOX.btn.style.display=running?'block':'none'}
+
+/* --- entender lo que dijiste --- */
+const VX_NUM={cero:0,uno:1,un:1,una:1,dos:2,tres:3,cuatro:4,cinco:5,seis:6,siete:7,ocho:8,nueve:9,diez:10,once:11,doce:12,quince:15,veinte:20,treinta:30,cuarenta:40,cincuenta:50,sesenta:60,setenta:70,ochenta:80,noventa:90,cien:100,ciento:100,doscientos:200,trescientos:300,cuatrocientos:400,quinientos:500,seiscientos:600,setecientos:700,ochocientos:800,novecientos:900};
+function vxNorm(t){return t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[¿?¡!.,;:]/g,' ').replace(/\s+/g,' ').trim()}
+// "cinco mil quinientos" → 5500 ; "nivel cero ocho cero" → FL080
+function vxWordsNum(ws){let tot=0,cur=0,dig='',any=false;for(const w of ws){if(/^\d+$/.test(w)){cur+=+w;any=true;continue}if(w==='mil'){cur=(cur||1)*1000;tot+=cur;cur=0;any=true;continue}if(w==='y')continue;if(VX_NUM[w]!==undefined){cur+=VX_NUM[w];any=true;dig+=VX_NUM[w]<10?VX_NUM[w]:'';continue}break}return any?{n:tot+cur,dig}:null}
+function vxAlt(t){const m=t.match(/nivel(?: de vuelo)?\s+((?:[\w]+\s?){1,4})/);if(m){const ws=m[1].split(' '),r=vxWordsNum(ws);if(r){const v=r.dig.length>=2&&r.dig.length<=3?+r.dig:r.n;return'FL'+String(v).padStart(3,'0')}}
+ const m2=t.match(/(?:a|hasta)\s+((?:[\w]+\s?){1,5})(?:pies)?/g);if(m2)for(const s of m2){const ws=s.replace(/^(a|hasta)\s+/,'').split(' '),r=vxWordsNum(ws);if(r&&r.n>=1000&&r.n<=41000)return String(r.n);if(r&&r.n>=10&&r.n<=410)return'FL'+String(r.n).padStart(3,'0')}
+ const d=t.match(/\b(\d{4,5})\b/);if(d)return d[1];return null}
+function vxWho(t){if(/\b(torre|control|tierra|plataforma|aproximacion)\b/.test(t))return'tower';if(/\b(tripulacion|tripulantes|cabina de pasajeros|azafat|comisari|jefe de cabina|jefa de cabina|auxiliar)/.test(t))return'cabin';if(/\b(copiloto|capitan|piloto|primer oficial)\b/.test(t))return'pilot';return null}
+function voxHandle(raw){const t=vxNorm(raw);voxBubble('🎙 «'+raw.trim()+'»',3500);atcLog('Vos (micrófono)',raw.trim(),'#ff9ad1');
+ let who=vxWho(t);
+ const tw=k=>{atcRequest(k);return true},
+  alt=(k)=>{const a=vxAlt(t);if(!a){toast('No entendí la altitud: decí por ejemplo «ascenso a cinco mil» o «nivel ochenta»',3000);return true}$('#msgk').value=k;$('#msgalt').value=a;msgSend();return true};
+ const tower=()=>{
+  if(/\b(ascendiendo)\b/.test(t))return alt('repclb');if(/\b(descendiendo)\b/.test(t))return alt('repdes');
+  if(/\b(ascenso|ascender|subir|trepar)\b/.test(t))return alt('reqclb');if(/\b(descenso|descender|bajar)\b/.test(t))return alt('reqdes');
+  if(/\b(espera|circuito de espera|holding)\b/.test(t))return alt('reqhold');
+  if(/(pushback|push back|retroceso|empuje|remolque|puesta en marcha)/.test(t))return tw('push');
+  if(/(libre de pista|liberamos|liberando|abandonamos la pista|dejamos la pista|fuera de pista)/.test(t))return tw('vacate');
+  if(/\b(rodaje|rodar|carreteo|carretear)\b/.test(t))return tw('taxi');
+  if(/\b(despegue|despegar|despegamos|listos para salir)\b/.test(t))return tw('takeoff');
+  if(/\b(aterrizaje|aterrizar|aterrizamos|aproximacion|final)\b/.test(t))return tw('land');
+  return false};
+ const cabin=()=>{
+  if(/(automatico|armad|armar)/.test(t)&&/puerta/.test(t))return ccCmd('arm'),true;if(/(manual|desarm)/.test(t))return ccCmd('disarm'),true;
+  if(/despeg/.test(t))return ccCmd('to'),true;if(/aterriz|descenso/.test(t))return ccCmd('ldg'),true;
+  if(/(turbulencia|sientense|tomen asiento|a sus asientos|asientos)/.test(t))return ccCmd('turb'),true;
+  if(/(como esta|estado|todo bien|listos|lista)/.test(t))return ccCmd('status'),true;return false};
+ const pilot=()=>{const ack=s=>{crewSay(s);if(typeof ccSpeak==='function')ccSpeak(s,.85,1.08)},on=/(encend|prend|on\b|conect|arriba|activ)/.test(t),off=/(apag|off\b|descon|desactiv)/.test(t);
+  let m=t.match(/flaps?\s+(arriba|cero|uno|dos|tres|full|completos?|todo|\d)/);if(m){const v={arriba:0,cero:0,uno:1,dos:2,tres:3,full:4,completo:4,completos:4,todo:4}[m[1]];const i=v!==undefined?v:clamp(+m[1],0,4);P.flapT=i;ack('Flaps '+flapName(i)+'.');SND.click();return true}
+  if(/\btren\b/.test(t)){if(/abajo|bajar|baja/.test(t)){P.gearT=1;ack('Tren abajo, tres verdes.');return true}if(/arriba|subir|sube|retrae/.test(t)){if(P.onGround){ack('Capitán, estamos en tierra, no puedo subir el tren.');return true}P.gearT=0;ack('Tren arriba.');return true}}
+  if(/luces de aterrizaje|luces de rodaje|luces/.test(t)&&(on||off)){const v=!off;LIGHTS.land=v;LIGHTS.taxi=v;OVH_DIRTY=true;syncPanel();ack(v?'Luces de aterrizaje encendidas.':'Luces de aterrizaje apagadas.');return true}
+  if(/cinturon/.test(t)){LIGHTS.signs=!off;syncPanel();ack(LIGHTS.signs?'Señal de cinturones encendida.':'Señal de cinturones apagada.');return true}
+  if(/limpiaparabrisas|limpia parabrisas|limpiaparabrisa/.test(t)){wiperToggle(!off);ack(off?'Limpiaparabrisas apagado.':'Limpiaparabrisas encendido.');return true}
+  if(/piloto automatico|autopiloto|automatico/.test(t)&&!/puerta/.test(t)){if(off&&AP.ap1)apToggle();else if(!off&&!AP.ap1)apToggle();ack(AP.ap1?'Piloto automático conectado.':'Piloto automático desconectado.');return true}
+  if(/autofreno/.test(t)){const v=/max/.test(t)?3:/medio|med/.test(t)?2:/bajo|low|lo\b/.test(t)?1:0;P.abrk=v;ack('Autofreno '+['apagado','bajo','medio','máximo'][v]+'.');return true}
+  m=t.match(/motor\s+(uno|dos|tres|1|2|3)/);if(m&&/(arranc|encend|prend|start)/.test(t)){const i={uno:0,dos:1,tres:2,1:0,2:1,3:2}[m[1]];if(i>=(P.eng?P.eng.length:2)){ack('Capitán, no tenemos motor '+m[1]+'.');return true}engStart(i);ack('Arrancando motor '+(i+1)+'.');return true}
+  if(/\bapu\b/.test(t)){apuToggle();ack('APU.');return true}
+  if(/(spoilers?|aerofrenos?)\s*(armad|armar)/.test(t)){P.sbArm=true;ack('Spoilers armados.');return true}
+  return false};
+ let ok=false;
+ if(who==='tower')ok=tower();else if(who==='cabin')ok=cabin();else if(who==='pilot')ok=pilot();
+ else if(/(prepar|puertas)/.test(t))ok=cabin()||pilot()||tower();else ok=pilot()||tower()||cabin();
+ if(!ok){if(who==='tower'){const n=nearestApt();if(n&&n.r)atcSay(n.r,'repita, por favor, no le copié.','repita, por favor.',true)}else toast('No entendí: «'+raw.trim()+'»',2600)}}
 
 </script>
 <script>
@@ -3987,7 +4178,7 @@ function onKey(e){const c=e.code,k=e.key;
  if(c==='KeyF'){P.flapT=(P.flapT+1)%5;toast('Flaps '+flapName(P.flapT),1200);SND.click()}
  if(c==='KeyV'&&P.flapT>0){P.flapT--;toast('Flaps '+flapName(P.flapT),1200)}
  if(c==='KeyG'){if(P.onGround&&P.gearT===1)toast('No se puede subir el tren en tierra',2000);else{P.gearT=1-P.gearT;toast(P.gearT?'Tren abajo':'Tren arriba',1200)}}
- if(c==='KeyC'){camMode=(camMode+1)%6;if(camMode===5&&!(P.gate&&P.gate.jw.ext>.5))camMode=0;if(camMode===1)Object.assign(look,CK_VIEWS[0]);if(camMode===4)Object.assign(look,{y:0,p:-.05,f:70});if(camMode===2&&SNAP){orb.y=-SNAP.hdg+.8;orb.p=.22}if(camMode===5)Object.assign(look,{y:0,p:-.05,f:72});toast(['Cámara: persecución','Cámara: cabina 3D (arrastrá para mirar, teclas 1-5 vistas, rueda = zoom)','Cámara: exterior (arrastrá y rueda)','Cámara: torre de control','Cámara: cabina de pasajeros (arrastrá para mirar)','Cámara: dentro de la manga'][camMode],2200)}
+ if(c==='KeyC'){camMode=(camMode+1)%6;if(camMode===5&&!(P.gate&&P.gate.jw.ext>.5))camMode=0;if(camMode===1)Object.assign(look,CK_VIEWS[0]);if(camMode===4)Object.assign(look,{y:0,p:-.05,f:70});if(camMode===2&&SNAP){orb.y=-SNAP.hdg+.8;orb.p=.22}if(camMode===5)Object.assign(look,{y:0,p:-.05,f:72});toast(['Cámara: persecución','Cámara: cabina 3D (arrastrá para mirar, teclas 1-5 vistas, rueda = zoom)','Cámara: exterior (arrastrá y rueda)','Cámara: torre de control','Cámara: ventanilla (arrastrá para mirar)','Cámara: dentro de la manga'][camMode],2200)}
  if(camMode===1&&/^Digit[1-5]$/.test(c)&&!e.shiftKey)Object.assign(look,CK_VIEWS[+c.slice(5)-1]);
  if(c==='PageUp')ndRange=Math.min(80,ndRange*2);if(c==='PageDown')ndRange=Math.max(5,ndRange/2);
  if(c==='KeyK'){muted=!muted;toast(muted?'Sonido apagado':'Sonido encendido',1200)}
@@ -4125,20 +4316,26 @@ function drawHud(S){
  if(TCAS.alert)txt(c,TCAS.ra?(TCAS.ra>0?'TCAS: ¡SUBÍ!':'TCAS: ¡BAJÁ!'):'TCAS: TRÁFICO CERCA',bw/2,124,TCAS.ra?RED:AMB,14,'center',true)}
 
 /* ---------- cámara ---------- */
+// asiento de ventanilla: al costado del fuselaje, un poco detrás del motor izquierdo
+function winSeat(){const PP=plane.userData.P;if(PP.winSeat)return PP.winSeat;const g=PP.fus.geometry;g.computeBoundingBox();const b=g.boundingBox,hw=(b.max.x-b.min.x)/2,cy=(b.max.y+b.min.y)/2,hh=b.max.y-b.min.y;
+ const fl=(PP.fans||[]).filter(f=>f.parent.position.x<-.5).sort((a,c)=>a.parent.position.x-c.parent.position.x).pop(),ez=fl?fl.parent.position.z:0;
+ return PP.winSeat={x:-hw*.86,y:cy+hh*.1,z:ez+(ACT&&ACT.single?1.5:11)}}
 function updCam(dt,S){
- const p=P.pos,PROP=ACT&&ACT.prop;plane.userData.ext.visible=PROP||camMode!==1;CK.g.visible=camMode===1;const cab=plane.userData.cabin;if(cab)cab.grp.visible=camMode>=4||(camMode===2&&false);plane.userData.P.fus.visible=camMode!==4;
+ const p=P.pos,PROP=ACT&&ACT.prop;plane.userData.ext.visible=PROP||camMode!==1;CK.g.visible=camMode===1;const cab=plane.userData.cabin;if(cab)cab.grp.visible=camMode===5;plane.userData.P.fus.visible=camMode!==4;const wf=$('#winfr');if(wf)wf.hidden=camMode!==4;document.body.classList.toggle('winview',camMode===4);
  if(camMode===0||camMode===2){camera.setViewOffset(innerWidth,innerHeight,0,innerHeight*.15,innerWidth,innerHeight)}else camera.clearViewOffset();
  if(camMode===0){const h=S.hdg;tv.set(p.x-Math.sin(h)*58,p.y+11,p.z+Math.cos(h)*58);if(camSnap){camera.position.copy(tv);camSnap=false}else camera.position.lerp(tv,1-Math.exp(-dt*4));camera.up.set(0,1,0);fwd.set(0,0,-1).applyQuaternion(P.q);camera.lookAt(tv2.copy(p).addScaledVector(fwd,25).add(up.set(0,3,0)));camera.fov=60}
  else if(camMode===1){camera.position.copy(CK_EYE).applyQuaternion(P.q).add(p);camera.quaternion.copy(P.q).multiply(dq.setFromEuler(E.set(look.p,look.y,0,'YXZ')));camera.fov=look.f}
  else if(camMode===2){camera.position.set(p.x+Math.sin(orb.y)*Math.cos(orb.p)*orb.d,p.y+Math.sin(orb.p)*orb.d,p.z+Math.cos(orb.y)*Math.cos(orb.p)*orb.d);camera.up.set(0,1,0);camera.lookAt(p);camera.fov=55}
- else if(camMode===4){const L=cab.L,u=L.u;camera.position.copy(planePt(L.aisles[0],L.floor+(L.eyeH||1.75)*u,L.camZ||L.rows[L.rows.length-1]+1.3*u));camera.quaternion.copy(P.q).multiply(dq.setFromEuler(E.set(look.p,look.y,0,'YXZ')));camera.fov=look.f}
+ else if(camMode===4){// ventanilla de pasajero del lado izquierdo, mirando el ala y el motor
+  const W=winSeat();camera.position.copy(planePt(W.x,W.y,W.z));camera.quaternion.copy(P.q).multiply(dq.setFromEuler(E.set(look.p-.12,.95+look.y*.35,0,'YXZ')));camera.fov=look.f}
  else if(camMode===5&&P.gate){const j=P.gate.jw,G=j.grp,cy=j.cab.position.y+.15;const a=G.localToWorld(new V3(lerp(j.tun.position.x,j.cab.position.x,.8),cy+.1,lerp(j.tun.position.z,j.cab.position.z,.8))),b=G.localToWorld(new V3(j.tun.position.x,cy-.6,j.tun.position.z));camera.position.copy(a);camera.up.set(0,1,0);camera.lookAt(b);camera.rotateY(look.y);camera.rotateX(look.p);camera.fov=look.f}
  else{let t=towers[0];for(const w of towers)if(w.pos.distanceTo(p)<t.pos.distanceTo(p))t=w;camera.position.copy(t.pos);camera.up.set(0,1,0);camera.lookAt(p);camera.fov=clamp(2*Math.atan(45/t.pos.distanceTo(p))*R2D,2,60)}
  if(camMode!==1&&camMode<4){const cg=gAt(camera.position.x,camera.position.z)+1.5;if(camera.position.y<cg)camera.position.y=cg}
+ if((camMode===1||camMode===4)&&typeof STM!=='undefined')camera.position.add(STM.shake);
  camera.near=camMode===1||camMode>=4?.03:.3;camera.updateProjectionMatrix();sky.position.copy(camera.position)}
 
 /* ---------- escenarios ---------- */
-function start(n,opt){NAVR.f='';recClear();if(RP.active){RP.active=false;document.body.classList.remove('replaying');$('#replay').hidden=true}pauseMenu(false);
+function start(n,opt){if(typeof ccReset==='function')ccReset();NAVR.f='';recClear();if(RP.active){RP.active=false;document.body.classList.remove('replaying');$('#replay').hidden=true}pauseMenu(false);
  if(opt)LASTOPT=opt;else if(n===scen&&LASTOPT&&[0,1,5].includes(n))opt=LASTOPT;else LASTOPT=null;scen=n;paxStop();crewReset();showGroundRoute(null);APD.route=null;APD.text='';AIP.playerGate=null;AIP.queue.length=0;AIP.playerWait=false;$('#apd').hidden=true;resetState();camSnap=true;paused=false;$('#end').hidden=true;$('#menu').hidden=true;running=true;fcuShow(fcuVis);
  Object.assign(ATC,{log:[],clr:{push:false,taxi:false,takeoff:false,land:false},rwy:null,end:null,pending:null,said:{}});CL.sel=-1;CL.man.clear();trend=0;prevIas=0;ROUTE=null;
  Object.assign(MCDU,{page:'INIT',scroll:0,sp:'',msg:'',from:opt?opt.route.from:'SAIG',to:opt?opt.route.to:'SAIN',dirty:true});
@@ -4187,7 +4384,7 @@ function frame(now){requestAnimationFrame(frame);const dt=Math.min(.05,(now-last
   if(P.gate&&!P.push&&Math.hypot(P.pos.x-P.gate.x,P.pos.z-P.gate.z)>40)P.gate=null;
   plane.position.copy(P.pos);plane.quaternion.copy(P.q);
   E.setFromQuaternion(P.q,'YXZ');
-  powerLights();flexTick(dt);waterTick(dt);gfxTick(dt);snowTick(dt);animA320(plane,{flap:P.flap,gear:P.gear,gearT:P.gearT,spoil:P.spoil,ail:clamp(P.pr/.27,-1,1)*(P.onGround?0:1)+(P.onGround?inp.rin:0),elev:P.onGround?inp.pin:clamp(P.qr/.11,-1,1),rud:inp.rud,wheelSpd:P.onGround?P.wheelSpd:0,tilt:P.onGround?0:1,steer:P.onGround?P.steerA||0:0,n1:P.n1||0,n1e:P.eng&&P.n1e?P.n1e.map((v,i)=>P.eng[i]>0?v:0):null,rev:P.rev&&P.onGround?1:0,doors:P.doors,lights:P.powered?LIGHTS:NOLIGHTS,night:TOD!=='day'},dt,t);
+  powerLights();flexTick(dt);waterTick(dt);gfxTick(dt);snowTick(dt);stormTick(dt);ccTick(dt);animA320(plane,{flap:P.flap,gear:P.gear,gearT:P.gearT,spoil:P.spoil,ail:clamp(P.pr/.27,-1,1)*(P.onGround?0:1)+(P.onGround?inp.rin:0),elev:P.onGround?inp.pin:clamp(P.qr/.11,-1,1),rud:inp.rud,wheelSpd:P.onGround?P.wheelSpd:0,tilt:P.onGround?0:1,steer:P.onGround?P.steerA||0:0,n1:P.n1||0,n1e:P.eng&&P.n1e?P.n1e.map((v,i)=>P.eng[i]>0?v:0):null,rev:P.rev&&P.onGround?1:0,doors:P.doors,lights:P.powered?LIGHTS:NOLIGHTS,night:TOD!=='day'},dt,t);
   const gy=gAt(P.pos.x,P.pos.z),agl=P.pos.y-GH-gy;
   updPapi();updCam(dt,S);updateCockpit(S,dt);SND.update(S);if(frameN%10===0){updFCU();syncPanel()}
   if(!$('#mcdu').hidden&&(MCDU.dirty||frameN%10===0)){const mg=$('#mcs').getContext('2d');drawMCDUScreen(mg,0,0,480,300);MCDU.dirty=true}
@@ -4202,7 +4399,7 @@ function frame(now){requestAnimationFrame(frame);const dt=Math.min(.05,(now-last
 function resize(){MNU.drawn=false;renderer.setSize(innerWidth,innerHeight,false);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix()}
 addEventListener('resize',()=>{resize();if(!$('#map').hidden)drawRouteMap()});
 
-function boot(){buildHeights();buildNavDB();initWorld();buildSunny();setupWater();buildSnowIsland();gfxInit();
+function boot(){buildHeights();buildNavDB();initWorld();buildSunny();setupWater();buildSnowIsland();gfxInit();stormInit();voxInit();
  useType('a320');VEH=makeVehicles();for(const k in VEH)scene.add(VEH[k]);
  resetState();makeTraffic();makeFlows();makeAIPort();aipReset();initPax();
  const gt=GATES.find(g=>g.r===RWY[0]&&g.i===1);P.gate=gt;P.pos.set(gt.x,gt.r.elev+GH,gt.z);P.q.setFromEuler(E.set(0,-gt.hdg*D2R,0,'YXZ'));plane.position.copy(P.pos);plane.quaternion.copy(P.q);
