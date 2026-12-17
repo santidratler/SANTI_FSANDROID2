@@ -3809,7 +3809,8 @@ function stormTick(dt){if(!STM.bolt)return;stormCockpit();STM.t+=dt;
  if(s&&d<26000){STM.next-=dt;if(STM.next<=0){stormBolt(s);STM.next=(d<2000?2.5:6)+Math.random()*(d<2000?5:12)}}
  if(STM.boltT>0){STM.boltT-=dt;const on=STM.boltT>0&&(STM.boltT>.12||STM.boltT<.06);STM.bolt.visible=STM.bolt2.visible=on}else{STM.bolt.visible=STM.bolt2.visible=false}
  if(STM.flash>0){STM.flash=Math.max(0,STM.flash-dt*5)}
- hemi.intensity-=STM.add||0;STM.add=STM.flash*1.6;hemi.intensity+=STM.add;
+ // el fogonazo usa una luz propia (antes se sumaba a la luz del cielo y, al cambiar la hora, podía quedar en negativo y poner todo negro)
+ if(!STM.light){STM.light=new THREE.AmbientLight(0xdfe8ff,0);scene.add(STM.light)}STM.light.intensity=STM.flash*1.6;
  for(let i=STM.thunder.length-1;i>=0;i--){const q=STM.thunder[i];q.t-=dt;if(q.t<=0){thunderSound(q.d);STM.thunder.splice(i,1)}}
  // lluvia: debajo de la tormenta (y un poco alrededor)
  const y=P.pos?P.pos.y:0,rain=s&&d<s.r*.25&&s.top>y?1:s&&d<s.r*.6?.4:0;STM.rain+=(rain-STM.rain)*Math.min(1,dt*.8);
