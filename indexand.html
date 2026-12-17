@@ -3838,6 +3838,8 @@ function ccCmd(k){if(!running)return;SND.click&&SND.click();
  else if(k==='to'){pilotSay('Tripulación, prepárense para el despegue.');ccLater(3,()=>{ccPA('Señoras y señores, en breves momentos vamos a despegar. Por favor, abróchense el cinturón, enderecen el respaldo del asiento y guarden la mesita.');ccLater(18,()=>{CC.secTO=true;ccSay('Capitán, cabina asegurada para el despegue.');ccSync()})})}
  else if(k==='ldg'){pilotSay('Tripulación, prepárense para el aterrizaje.');ccLater(3,()=>{ccPA('Señoras y señores, estamos comenzando el descenso. Por favor, vuelvan a sus asientos, abróchense el cinturón y apaguen los dispositivos grandes.');ccLater(20,()=>{CC.secLDG=true;ccSay('Capitán, cabina lista para el aterrizaje.');ccSync()})})}
  else if(k==='turb'){pilotSay('Tripulación, tomen asiento, viene turbulencia.');LIGHTS.signs=true;if(typeof syncPanel==='function')syncPanel();ccLater(2,()=>{ccPA('Señoras y señores, estamos atravesando una zona de turbulencia. Por favor, vuelvan a sus asientos y abróchense el cinturón.');ccSay('Recibido, capitán, la tripulación se sienta.')})}
+ else if(k==='welcome'){pilotSay('Tripulación, den el anuncio de bienvenida, por favor.');const h=TIME.h,sal=h<12?'Buenos días':h<20?'Buenas tardes':'Buenas noches',dst=ROUTE&&aptByCode(ROUTE.to)?' con destino a '+aptByCode(ROUTE.to).name:'';ccLater(2,()=>ccPA(`${sal}, señoras y señores. En nombre del capitán y de toda la tripulación, les damos la bienvenida a bordo de este vuelo${dst}. Por favor, guarden su equipaje de mano en los compartimentos superiores y tomen asiento. Muchas gracias.`))}
+ else if(k==='safety'){pilotSay('Tripulación, den las instrucciones de seguridad.');ccLater(2,()=>ccPA('Señoras y señores, les pedimos su atención para las instrucciones de seguridad. Para abrocharse el cinturón, introduzcan la hebilla y ajústenlo. Este avión tiene salidas de emergencia adelante, sobre las alas y atrás, señalizadas con luces en el piso. Si la cabina pierde presión, caerán máscaras de oxígeno: colóquense la suya antes de ayudar a otros. El chaleco salvavidas está debajo de su asiento. Gracias por su atención.'))}
  else if(k==='status'){pilotSay('Tripulación, ¿cómo está la cabina?');ccLater(3,()=>ccSay((CC.armed?'Puertas en automático. ':'Puertas en manual. ')+(P.onGround?(CC.secTO?'Cabina asegurada para el despegue.':'Todavía preparando la cabina.'):(CC.secLDG?'Cabina lista para el aterrizaje.':'Todo tranquilo en la cabina, capitán.'))))}
  ccSync()}
 function ccTick(dt){if(!running||P.crashed)return;
@@ -3856,7 +3858,7 @@ function ccTick(dt){if(!running||P.crashed)return;
 /* --- botones en la pestaña Radio --- */
 function ccUI(){const rt=$('#t_radio');if(!rt||$('#ccrow'))return;const d=document.createElement('div');d.id='ccrow';d.style.cssText='display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:10px';
  d.innerHTML=`<b style="color:#7fe0c5;flex:0 0 100%">Tripulación de cabina <span id="ccst" style="color:#8fa3b8;font-weight:400;font-size:12px;margin-left:6px"></span></b>
- <button data-cc="arm">Puertas en automático</button><button data-cc="disarm">Puertas en manual</button><button data-cc="to">Preparar despegue</button><button data-cc="ldg">Preparar aterrizaje</button><button data-cc="turb">Turbulencia: siéntense</button><button data-cc="status">¿Cómo está la cabina?</button>`;
+ <button data-cc="arm">Puertas en automático</button><button data-cc="disarm">Puertas en manual</button><button data-cc="to">Preparar despegue</button><button data-cc="ldg">Preparar aterrizaje</button><button data-cc="welcome">Anuncio de bienvenida</button><button data-cc="safety">Instrucciones de seguridad</button><button data-cc="turb">Turbulencia: siéntense</button><button data-cc="status">¿Cómo está la cabina?</button>`;
  const after=$('#msgrow')||rt.firstChild;after.after(d);d.addEventListener('click',e=>{const b=e.target.closest('[data-cc]');if(b)ccCmd(b.dataset.cc)});ccSync()}
 function ccSync(){const s=$('#ccst');if(s)s.textContent=(CC.armed?'Puertas: AUTO':'Puertas: MANUAL')+' · '+(CC.secTO?'lista para despegar':'')+(CC.secLDG?' lista para aterrizar':'')}
 setInterval(()=>{ccUI();if(typeof voxTick==='function')voxTick()},1000);
@@ -3894,9 +3896,11 @@ function vxNorm(t){return t.toLowerCase().normalize('NFD').replace(/[\u0300-\u03
 // "cinco mil quinientos" → 5500 ; "nivel cero ocho cero" → FL080
 function vxWordsNum(ws){let tot=0,cur=0,dig='',any=false;for(const w of ws){if(/^\d+$/.test(w)){cur+=+w;any=true;continue}if(w==='mil'){cur=(cur||1)*1000;tot+=cur;cur=0;any=true;continue}if(w==='y')continue;if(VX_NUM[w]!==undefined){cur+=VX_NUM[w];any=true;dig+=VX_NUM[w]<10?VX_NUM[w]:'';continue}break}return any?{n:tot+cur,dig}:null}
 function vxAlt(t){const m=t.match(/nivel(?: de vuelo)?\s+((?:[\w]+\s?){1,4})/);if(m){const ws=m[1].split(' '),r=vxWordsNum(ws);if(r){const v=r.dig.length>=2&&r.dig.length<=3?+r.dig:r.n;return'FL'+String(v).padStart(3,'0')}}
- const m2=t.match(/(?:a|hasta)\s+((?:[\w]+\s?){1,5})(?:pies)?/g);if(m2)for(const s of m2){const ws=s.replace(/^(a|hasta)\s+/,'').split(' '),r=vxWordsNum(ws);if(r&&r.n>=1000&&r.n<=41000)return String(r.n);if(r&&r.n>=10&&r.n<=410)return'FL'+String(r.n).padStart(3,'0')}
+ const w=t.split(' ');for(let k=0;k<w.length;k++){if(w[k]!=='a'&&w[k]!=='hasta')continue;const r=vxWordsNum(w.slice(k+1,k+7));if(!r)continue;if(r.n>=1000&&r.n<=41000)return String(r.n);if(r.n>=10&&r.n<=410)return'FL'+String(r.n).padStart(3,'0')}
  const d=t.match(/\b(\d{4,5})\b/);if(d)return d[1];return null}
-function vxWho(t){if(/\b(torre|control|tierra|plataforma|aproximacion)\b/.test(t))return'tower';if(/\b(tripulacion|tripulantes|cabina de pasajeros|azafat|comisari|jefe de cabina|jefa de cabina|auxiliar)/.test(t))return'cabin';if(/\b(copiloto|capitan|piloto|primer oficial)\b/.test(t))return'pilot';return null}
+function vxWho(t){// el primero que nombrás es a quien le hablás ("copiloto, pedile a la torre…" = copiloto)
+ const c=[['tower',/\b(torre|control|tierra|plataforma)\b/],['cabin',/\b(tripulacion|tripulantes|azafat\w*|comisari\w*|jefe de cabina|jefa de cabina|auxiliar\w*)/],['pilot',/\b(copiloto|capitan|piloto|primer oficial)\b/]];
+ let best=null,bi=1e9;for(const[k,re]of c){const m=t.match(re);if(m&&m.index<bi){bi=m.index;best=k}}if(best==='pilot'&&/piloto automatico/.test(t)&&!/copiloto|capitan/.test(t))best=null;return best}
 function voxHandle(raw){const t=vxNorm(raw);voxBubble('🎙 «'+raw.trim()+'»',3500);atcLog('Vos (micrófono)',raw.trim(),'#ff9ad1');
  let who=vxWho(t);
  const tw=k=>{atcRequest(k);return true},
@@ -3911,12 +3915,21 @@ function voxHandle(raw){const t=vxNorm(raw);voxBubble('🎙 «'+raw.trim()+'»',
   if(/\b(despegue|despegar|despegamos|listos para salir)\b/.test(t))return tw('takeoff');
   if(/\b(aterrizaje|aterrizar|aterrizamos|aproximacion|final)\b/.test(t))return tw('land');
   return false};
- const cabin=()=>{
+ // embarque y desembarque (se lo podés decir a cualquiera)
+ const board=()=>{if(!/(embarque|embarcar|abordaje|que suban|desembar|que bajen)/.test(t))return false;const dn=/(desembar|que bajen)/.test(t);if(P.onGround&&!P.eng.some(e=>e>0))setTimeout(()=>ccSay(dn?'Comenzamos el desembarque, capitán.':'Comenzamos el embarque, capitán.'),1500);boardingStart(dn?-1:1);return true};
+ const cabin=()=>{if(board())return true;
+  if(/(bienvenida)/.test(t))return ccCmd('welcome'),true;if(/(seguridad|demostracion|salidas de emergencia)/.test(t))return ccCmd('safety'),true;
+  if(/anuncio/.test(t)&&!/(cinturon|turbulencia|despeg|aterriz)/.test(t))return ccCmd('welcome'),true;
   if(/(automatico|armad|armar)/.test(t)&&/puerta/.test(t))return ccCmd('arm'),true;if(/(manual|desarm)/.test(t))return ccCmd('disarm'),true;
   if(/despeg/.test(t))return ccCmd('to'),true;if(/aterriz|descenso/.test(t))return ccCmd('ldg'),true;
   if(/(turbulencia|sientense|tomen asiento|a sus asientos|asientos)/.test(t))return ccCmd('turb'),true;
   if(/(como esta|estado|todo bien|listos|lista)/.test(t))return ccCmd('status'),true;return false};
- const pilot=()=>{const ack=s=>{crewSay(s);if(typeof ccSpeak==='function')ccSpeak(s,.85,1.08)},on=/(encend|prend|on\b|conect|arriba|activ)/.test(t),off=/(apag|off\b|descon|desactiv)/.test(t);
+ // que el copiloto lea y haga una lista de chequeo
+ const runList=()=>{if(!/(lista|checklist|chequeo)/.test(t))return false;const L=clList();let best=-1,bl=0;L.forEach((l,i)=>{const n=vxNorm(l.t);if(t.includes(n)&&n.length>bl){bl=n.length;best=i}});if(best<0)best=phaseList();clRun(best);return true};
+ const pilot=()=>{if(runList()||board())return true;
+  // pedidos a la torre a través del copiloto
+  if(/(pedi|pedile|solicit|avisale|decile|llama|comunicate)/.test(t)&&/(torre|ascenso|descenso|espera|rodaje|despegue|aterrizaje|pushback|subir|bajar)/.test(t)){crewSay('Le pido a la torre, capitán.');const ok=tower();if(!ok)crewSay('Capitán, no entendí qué le pido a la torre.');return true}
+  const ack=s=>{crewSay(s);if(typeof ccSpeak==='function')ccSpeak(s,.85,1.08)},on=/(encend|prend|on\b|conect|arriba|activ)/.test(t),off=/(apag|off\b|descon|desactiv)/.test(t);
   let m=t.match(/flaps?\s+(arriba|cero|uno|dos|tres|full|completos?|todo|\d)/);if(m){const v={arriba:0,cero:0,uno:1,dos:2,tres:3,full:4,completo:4,completos:4,todo:4}[m[1]];const i=v!==undefined?v:clamp(+m[1],0,4);P.flapT=i;ack('Flaps '+flapName(i)+'.');SND.click();return true}
   if(/\btren\b/.test(t)){if(/abajo|bajar|baja/.test(t)){P.gearT=1;ack('Tren abajo, tres verdes.');return true}if(/arriba|subir|sube|retrae/.test(t)){if(P.onGround){ack('Capitán, estamos en tierra, no puedo subir el tren.');return true}P.gearT=0;ack('Tren arriba.');return true}}
   if(/luces de aterrizaje|luces de rodaje|luces/.test(t)&&(on||off)){const v=!off;LIGHTS.land=v;LIGHTS.taxi=v;OVH_DIRTY=true;syncPanel();ack(v?'Luces de aterrizaje encendidas.':'Luces de aterrizaje apagadas.');return true}
@@ -3928,10 +3941,22 @@ function voxHandle(raw){const t=vxNorm(raw);voxBubble('🎙 «'+raw.trim()+'»',
   if(/\bapu\b/.test(t)){apuToggle();ack('APU.');return true}
   if(/(spoilers?|aerofrenos?)\s*(armad|armar)/.test(t)){P.sbArm=true;ack('Spoilers armados.');return true}
   return false};
+ if(/(lista|checklist|chequeo)/.test(t)&&who!=='tower'){runList();return}
  let ok=false;
  if(who==='tower')ok=tower();else if(who==='cabin')ok=cabin();else if(who==='pilot')ok=pilot();
  else if(/(prepar|puertas)/.test(t))ok=cabin()||pilot()||tower();else ok=pilot()||tower()||cabin();
  if(!ok){if(who==='tower'){const n=nearestApt();if(n&&n.r)atcSay(n.r,'repita, por favor, no le copié.','repita, por favor.',true)}else toast('No entendí: «'+raw.trim()+'»',2600)}}
+
+/* --- el copiloto lee la lista ítem por ítem, marca lo que está y avisa lo que falta --- */
+let CLRUN=null;
+function clRun(i){const L=clList()[i];if(!L)return;if(CLRUN)clearTimeout(CLRUN.to);const sp=s=>{crewSay(s);if(typeof ccSpeak==='function')ccSpeak(s,.85,1.12)};
+ CL.sel=i;try{const tb=$('#t_listas');if(tb){$('#panel').hidden=false;showTab('listas')}}catch(e){}
+ sp('Lista '+L.t.toLowerCase()+'.');let k=0,miss=[];
+ const step=()=>{if(k>=L.items.length){sp(miss.length?`Lista ${L.t.toLowerCase()}: faltan ${miss.join(', ')}.`:`Lista ${L.t.toLowerCase()} completa.`);CLRUN=null;if(typeof renderChecklists==='function')renderChecklists();return}
+  const[n,val,f]=L.items[k],key=i+':'+k;let ok;if(f)ok=!!f();else{CL.man.add(key);ok=true}
+  if(ok)sp(n+': '+val+'.');else{sp(n+': ¡no está '+val.toLowerCase()+'!');miss.push(n.toLowerCase())}
+  if(typeof renderChecklists==='function')renderChecklists();k++;CLRUN={to:setTimeout(step,2300)}};
+ CLRUN={to:setTimeout(step,1800)}}
 
 </script>
 <script>
